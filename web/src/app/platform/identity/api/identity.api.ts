@@ -1,9 +1,15 @@
-interface IdentityApi {
-     id: string;
-     firstName: string;
-     lastName: string;
-     email: string;
-     capabilities: string[];
-}
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Identity } from '../models/identity.model';
+import { firstValueFrom } from 'rxjs';
 
-export type { IdentityApi };
+@Injectable({
+  providedIn: 'root',
+})
+export class IdentityApi {
+  private http = inject(HttpClient);
+
+  get(): Promise<Identity> {
+    return firstValueFrom(this.http.get<Identity>('/api/identity/me'))
+  }
+}

@@ -15,7 +15,7 @@ export class SessionService {
     status: SessionStateEnum.INITIALIZING,
   });
 
-  private readonly state = this._state.asReadonly();
+  readonly state = this._state.asReadonly();
   readonly status = computed(() => this.state().status);
 
   readonly isAuthenticated = computed(
@@ -54,6 +54,16 @@ export class SessionService {
 
   async signOut(): Promise<void> {
     await signOut(this.auth);
+  }
+
+  async getIdToken(): Promise<string | null> {
+    const user = this.auth.currentUser;
+
+    if (!user) {
+      return null;
+    }
+
+    return user.getIdToken();
   }
 
   private synchronizeSession(user: User | null): void {

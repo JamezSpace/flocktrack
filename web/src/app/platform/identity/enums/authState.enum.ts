@@ -1,0 +1,9 @@
+enum AuthStateEnum {
+     INITIALIZING = 'INITIALIZING',
+     UNAUTHENTICATED = 'UNAUTHENTICATED',
+     HYDRATING_IDENTITY = 'HYDRATING_IDENTITY',
+     READY = 'READY',
+     ERROR = 'ERROR',
+};
+
+export { AuthStateEnum };
