@@ -1,10 +1,11 @@
-import { computed, inject, Injectable } from "@angular/core";
+import { computed, effect, inject, Injectable, untracked } from "@angular/core";
 import { SessionStateEnum } from "../../enums/sessionState.enum";
 import { AuthStateEnum } from "../../enums/authState.enum";
 import { IdentityStateEnum } from "../../enums/identityState.enum";
 import { AuthState } from "../../models/authState.model";
 import { IdentityService } from "../identity/identity.service";
 import { SessionService } from "../session/session.service";
+import { IdentityState } from "../../models/identityState.model";
 
 @Injectable({
      providedIn: 'root'
@@ -12,6 +13,22 @@ import { SessionService } from "../session/session.service";
 export class AuthService {
      private readonly sessionService = inject(SessionService);
      private readonly identityService = inject(IdentityService);
+
+     private activeUid: string | null = null;
+     private pendingIdentity?: Promise<IdentityState>;
+     private readonly currentUid = computed(
+          () => this.sessionService.user()?.uid ?? null
+     );
+
+     constructor() {
+          effect(() => {
+               const uid = this.currentUid();
+
+               untracked(() => {
+                    void this.synchronizeIdentity(uid);
+               });
+          });
+     }
 
      readonly state = computed<AuthState>(() => {
           const session = this.sessionService.state();
@@ -70,34 +87,51 @@ export class AuthService {
      );
 
      async initialize(): Promise<void> {
-          this.identityService.clearIdentity();
-
           const session = await this.sessionService.restoreSession();
 
-          if (session.status === SessionStateEnum.AUTHENTICATED) {
-               await this.identityService.loadIdentity(session.user.uid);
-          }
+          await this.synchronizeIdentity(
+               session.status === SessionStateEnum.AUTHENTICATED
+                    ? session.user.uid
+                    : null
+          );
      }
 
      async signIn(email: string, password: string): Promise<void> {
-          this.identityService.clearIdentity();
-
           const user = await this.sessionService.signIn(email, password);
 
-          await this.identityService.loadIdentity(user.uid);
+          await this.synchronizeIdentity(user.uid);
      }
 
      async signOut(): Promise<void> {
-          this.identityService.clearIdentity();
-
           await this.sessionService.signOut();
+
+          await this.synchronizeIdentity(null);
      }
 
      async refreshIdentity(): Promise<void> {
-          const user = this.sessionService.user();
+          const uid = this.currentUid();
 
-          if (user) {
-               await this.identityService.refreshIdentity(user.uid);
+          if (uid) {
+               this.pendingIdentity = this.identityService.refreshIdentity(uid);
+
+               await this.pendingIdentity;
           }
+     }
+
+     // this updates or clears identity when the user changes, avoiding duplicate requests
+     private async synchronizeIdentity(uid: string | null): Promise<void> {
+          if (uid === this.activeUid) {
+               await this.pendingIdentity;
+               return;
+          }
+
+          this.activeUid = uid;
+          this.identityService.clearIdentity();
+
+          this.pendingIdentity = uid
+               ? this.identityService.loadIdentity(uid)
+               : undefined;
+
+          await this.pendingIdentity;
      }
 }
