@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, untracked } from "@angular/core";
+import { computed, effect, inject, Injectable, signal, untracked } from "@angular/core";
 import { SessionStateEnum } from "../../enums/sessionState.enum";
 import { AuthStateEnum } from "../../enums/authState.enum";
 import { IdentityStateEnum } from "../../enums/identityState.enum";
@@ -19,6 +19,9 @@ export class AuthService {
      private readonly currentUid = computed(
           () => this.sessionService.user()?.uid ?? null
      );
+
+     private readonly _isProcessing = signal(false);
+     readonly isProcessing = this._isProcessing.asReadonly();
 
      constructor() {
           effect(() => {
@@ -86,6 +89,23 @@ export class AuthService {
                this.status() === AuthStateEnum.ERROR
      );
 
+     // prevents authentication operations from running simultaneously
+     private async executeAuthOperation<T>(
+          operation: () => Promise<T>
+     ): Promise<T> {
+          if (this._isProcessing()) {
+               throw new Error('An authentication operation is already in progress');
+          }
+
+          this._isProcessing.set(true);
+
+          try {
+               return await operation();
+          } finally {
+               this._isProcessing.set(false);
+          }
+     }
+
      async initialize(): Promise<void> {
           const session = await this.sessionService.restoreSession();
 
@@ -97,15 +117,19 @@ export class AuthService {
      }
 
      async signIn(email: string, password: string): Promise<void> {
-          const user = await this.sessionService.signIn(email, password);
+          return this.executeAuthOperation(async () => {
+               const user = await this.sessionService.signIn(email, password);
 
-          await this.synchronizeIdentity(user.uid);
+               await this.synchronizeIdentity(user.uid);
+          });
      }
 
      async signOut(): Promise<void> {
-          await this.sessionService.signOut();
+          return this.executeAuthOperation(async () => {
+               await this.sessionService.signOut();
 
-          await this.synchronizeIdentity(null);
+               await this.synchronizeIdentity(null);
+          });
      }
 
      async refreshIdentity(): Promise<void> {
