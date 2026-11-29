@@ -2,6 +2,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
 import { STARTUP_CONFIG } from './app/platform/initialization/startup.config';
+import { AppReadinessService } from './app/platform/initialization/appReadiness.service';
 
 const startedAt =
   (window as Window & { splashStartedAt?: number })
@@ -25,9 +26,16 @@ const startupTimeout = new Promise<never>((_, reject) => {
   }, remainingDuration(STARTUP_CONFIG.TIMEOUT));
 });
 
+const applicationReady = bootstrapApplication(App, appConfig)
+  .then(async appRef => {
+    const readiness = appRef.injector.get(AppReadinessService);
+
+    await readiness.waitUntilReady();
+  });
+  
 Promise.race([
   Promise.all([
-    bootstrapApplication(App, appConfig),
+    applicationReady,
     minimumDuration,
   ]),
   startupTimeout,
