@@ -6,10 +6,12 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authInterceptor } from './core/interceptor/auth.interceptor';
 import { apiInterceptor } from './core/interceptor/api.interceptor';
 import { initializeApp } from './platform/initialization/app.initializer';
+import { provideFirebase } from './platform/firebase/firebase.providers';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    provideFirebase(),
     provideHttpClient(
       withInterceptors([authInterceptor, apiInterceptor])
     ),
