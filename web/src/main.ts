@@ -1,26 +1,36 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
-
-const MIN_SPLASH_DURATION = 4500;
+import { STARTUP_CONFIG } from './app/platform/initialization/startup.config';
 
 const startedAt =
   (window as Window & { splashStartedAt?: number })
     .splashStartedAt ?? performance.now();
 
-const remainingDuration = Math.max(
-  0,
-  MIN_SPLASH_DURATION - (performance.now() - startedAt)
-);
+const remainingDuration = (duration: number) =>
+  Math.max(0, duration - (performance.now() - startedAt));
 
 const minimumDuration = new Promise<void>((resolve) => {
-  setTimeout(resolve, remainingDuration);
+  setTimeout(
+    resolve,
+    remainingDuration(STARTUP_CONFIG.MIN_SPLASH_DURATION)
+  );
 });
 
-Promise.all([
-  bootstrapApplication(App, appConfig)
-    .catch((err) => console.error(err)),
-  minimumDuration
+let timeoutId: ReturnType<typeof setTimeout>;
+
+const startupTimeout = new Promise<never>((_, reject) => {
+  timeoutId = setTimeout(() => {
+    reject(new Error('Application startup timed out'));
+  }, remainingDuration(STARTUP_CONFIG.TIMEOUT));
+});
+
+Promise.race([
+  Promise.all([
+    bootstrapApplication(App, appConfig),
+    minimumDuration,
+  ]),
+  startupTimeout,
 ])
   .then(() => {
     const splash = document.getElementById('splash-screen');
@@ -32,9 +42,23 @@ Promise.all([
   .catch((error) => {
     console.error('Application initialization failed', error);
 
-    const splash = document.getElementById('splash-screen');
-
-    if (splash) {
-      splash.textContent = 'Unable to start. Please refresh.';
-    }
+    showStartupError();
+  })
+  .finally(() => {
+    clearTimeout(timeoutId);
   });
+
+function showStartupError(): void {
+  const splash = document.getElementById('splash-screen');
+
+  if (!splash) return;
+
+  const message = document.createElement('p');
+  message.textContent = 'Unable to connect to FlockTrack.';
+
+  const button = document.createElement('button');
+  button.textContent = 'Try again';
+  button.onclick = () => window.location.reload();
+
+  splash.replaceChildren(message, button);
+}

@@ -1,0 +1,6 @@
+const STARTUP_CONFIG = {
+  TIMEOUT: 15_000,
+  MIN_SPLASH_DURATION: 4_500,
+} as const;
+
+export { STARTUP_CONFIG };
