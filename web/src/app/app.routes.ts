@@ -16,10 +16,14 @@ const appRoutes: Routes = [
       import('./modules/workspace/workspace.routes').then(m => m.workspaceRoutes)
   },
   {
-    path: '',
-    redirectTo: 'workspace',
-    pathMatch: 'full'
-  }
+    path: 'system',
+    loadChildren: () =>
+      import('./modules/system/system.routes').then(m => m.systemRoutes),
+  },
+  {
+    path: '**',
+    redirectTo: 'system/404',
+  },
 ];
 
 export { appRoutes };
