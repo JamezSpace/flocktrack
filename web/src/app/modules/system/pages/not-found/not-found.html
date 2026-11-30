@@ -1,0 +1,14 @@
+<section class="flex flex-col items-center py-20 bg-background">
+    <img src="/404.webp" alt="404 error illustration" class="w-4/6 max-[621px]:w-5/6 max-[421px]:w-full" />
+
+    <section class="flex flex-col items-center gap-3 text-center max-w-md mx-auto px-5">
+        <p [class]="hlmLarge">This page doesn't exist</p>
+        <p [class]="">We couldn't find the page you're looking for. It may have been moved, removed, or the address
+            might be incorrect.
+        </p>
+        <button hlmBtn variant="outline" size="sm" class="flex items-center gap-2.5 capitalize mt-3.5 mx-auto" (click)="goBack()">
+            <ng-icon name="lucideArrowLeft" />
+            back
+        </button>
+    </section>
+</section>
