@@ -1,0 +1,30 @@
+<form>
+    <h3 [class]="hlmH3">Welcome Back!</h3>
+    <p class="text-sm">Sign in to your account</p>
+
+    <div hlmFieldGroup class="mt-5">
+        <div hlmField>
+            <label hlmFieldLabel for="username-input-field">Username</label>
+            <input hlmInput id="username-input-field" type="text" placeholder="Enter your username" />
+        </div>
+
+        <div hlmField>
+            <label hlmFieldLabel for="password-input-field">Password</label>
+            <input hlmInput id="password-input-field" type="password" placeholder="Enter your password" />
+
+            <div class="flex justify-between font-medium">
+                <div class="flex items-center gap-1.5">
+                    <hlm-checkbox inputId="remember-preference" />
+                    <label hlmFieldLabel for="remember-preference">Remember me</label>
+                </div>
+                <a hlmA href="/auth/forgot-password" class="text-xs text-primary-600 hover:underline">Forgot
+                    password?</a>
+            </div>
+        </div>
+
+
+        <div class="mt-5">
+            <button hlmBtn type="submit" class="w-full">Submit</button>
+        </div>
+    </div>
+</form>

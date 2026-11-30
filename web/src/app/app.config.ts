@@ -1,7 +1,7 @@
 import { ApplicationConfig, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
 
-import { routes } from './app.routes';
+import { appRoutes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authInterceptor } from './core/interceptor/auth.interceptor';
 import { apiInterceptor } from './core/interceptor/api.interceptor';
@@ -16,6 +16,6 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([authInterceptor, apiInterceptor])
     ),
     provideAppInitializer(initializeApp),
-    provideRouter(routes),
+    provideRouter(appRoutes),
   ]
 };
