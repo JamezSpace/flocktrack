@@ -32,7 +32,7 @@ const applicationReady = bootstrapApplication(App, appConfig)
 
     await readiness.waitUntilReady();
   });
-  
+
 Promise.race([
   Promise.all([
     applicationReady,
@@ -45,7 +45,11 @@ Promise.race([
 
     splash?.classList.add('hidden');
 
-    setTimeout(() => splash?.remove(), 200);
+    setTimeout(() => {
+      splash?.remove();
+
+      document.body.classList.remove('splash-active');
+    }, 200);
   })
   .catch((error) => {
     console.error('Application initialization failed', error);
