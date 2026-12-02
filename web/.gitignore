@@ -39,6 +39,9 @@ testem.log
 /typings
 __screenshots__/
 
+# Nx cache and workspace data
+.nx/
+
 # System files
 .DS_Store
 Thumbs.db
