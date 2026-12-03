@@ -30,9 +30,13 @@
       "@spartan-ng/helm/collapsible": ["./libs/ui/collapsible/src/index.ts"],
       "@spartan-ng/helm/popover": ["./libs/ui/popover/src/index.ts"],
 <<<<<<< HEAD
+<<<<<<< HEAD
       "@spartan-ng/helm/avatar": ["./libs/ui/avatar/src/index.ts"],
       "@spartan-ng/helm/menubar": ["./libs/ui/menubar/src/index.ts"],
       "@spartan-ng/helm/dropdown-menu": ["./libs/ui/dropdown-menu/src/index.ts"]
+=======
+      "@spartan-ng/helm/avatar": ["./libs/ui/avatar/src/index.ts"]
+>>>>>>> 5e6fd7045d72f82f3d1f9b26c1792275729131d2
 =======
       "@spartan-ng/helm/avatar": ["./libs/ui/avatar/src/index.ts"]
 >>>>>>> 5e6fd7045d72f82f3d1f9b26c1792275729131d2
