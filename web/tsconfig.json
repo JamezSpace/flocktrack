@@ -13,33 +13,25 @@
     "target": "ES2022",
     "module": "preserve",
     "paths": {
+      "@spartan-ng/helm/avatar": ["./libs/ui/avatar/src/index.ts"],
+      "@spartan-ng/helm/button": ["./libs/ui/button/src/index.ts"],
+      "@spartan-ng/helm/checkbox": ["./libs/ui/checkbox/src/index.ts"],
+      "@spartan-ng/helm/collapsible": ["./libs/ui/collapsible/src/index.ts"],
+      "@spartan-ng/helm/dropdown-menu": ["./libs/ui/dropdown-menu/src/index.ts"],
+      "@spartan-ng/helm/field": ["./libs/ui/field/src/index.ts"],
       "@spartan-ng/helm/input": ["./libs/ui/input/src/index.ts"],
       "@spartan-ng/helm/input-group": ["./libs/ui/input-group/src/index.ts"],
       "@spartan-ng/helm/label": ["./libs/ui/label/src/index.ts"],
-      "@spartan-ng/helm/typography": ["./libs/ui/typography/src/index.ts"],
-      "@spartan-ng/helm/utils": ["./libs/ui/utils/src/index.ts"],
-      "@spartan-ng/helm/button": ["./libs/ui/button/src/index.ts"],
-      "@spartan-ng/helm/textarea": ["./libs/ui/textarea/src/index.ts"],
-      "@spartan-ng/helm/field": ["./libs/ui/field/src/index.ts"],
-      "@spartan-ng/helm/separator": ["./libs/ui/separator/src/index.ts"],
-      "@spartan-ng/helm/checkbox": ["./libs/ui/checkbox/src/index.ts"],
-      "@spartan-ng/helm/sidebar": ["./libs/ui/sidebar/src/index.ts"],
-      "@spartan-ng/helm/sheet": ["./libs/ui/sheet/src/index.ts"],
-      "@spartan-ng/helm/skeleton": ["./libs/ui/skeleton/src/index.ts"],
-      "@spartan-ng/helm/tooltip": ["./libs/ui/tooltip/src/index.ts"],
-      "@spartan-ng/helm/collapsible": ["./libs/ui/collapsible/src/index.ts"],
-      "@spartan-ng/helm/popover": ["./libs/ui/popover/src/index.ts"],
-<<<<<<< HEAD
-<<<<<<< HEAD
-      "@spartan-ng/helm/avatar": ["./libs/ui/avatar/src/index.ts"],
       "@spartan-ng/helm/menubar": ["./libs/ui/menubar/src/index.ts"],
-      "@spartan-ng/helm/dropdown-menu": ["./libs/ui/dropdown-menu/src/index.ts"]
-=======
-      "@spartan-ng/helm/avatar": ["./libs/ui/avatar/src/index.ts"]
->>>>>>> 5e6fd7045d72f82f3d1f9b26c1792275729131d2
-=======
-      "@spartan-ng/helm/avatar": ["./libs/ui/avatar/src/index.ts"]
->>>>>>> 5e6fd7045d72f82f3d1f9b26c1792275729131d2
+      "@spartan-ng/helm/popover": ["./libs/ui/popover/src/index.ts"],
+      "@spartan-ng/helm/separator": ["./libs/ui/separator/src/index.ts"],
+      "@spartan-ng/helm/sheet": ["./libs/ui/sheet/src/index.ts"],
+      "@spartan-ng/helm/sidebar": ["./libs/ui/sidebar/src/index.ts"],
+      "@spartan-ng/helm/skeleton": ["./libs/ui/skeleton/src/index.ts"],
+      "@spartan-ng/helm/textarea": ["./libs/ui/textarea/src/index.ts"],
+      "@spartan-ng/helm/tooltip": ["./libs/ui/tooltip/src/index.ts"],
+      "@spartan-ng/helm/typography": ["./libs/ui/typography/src/index.ts"],
+      "@spartan-ng/helm/utils": ["./libs/ui/utils/src/index.ts"]
     }
   },
   "angularCompilerOptions": {
