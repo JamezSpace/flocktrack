@@ -1,0 +1,71 @@
+<hlm-sidebar-wrapper>
+    <hlm-sidebar>
+        <hlm-sidebar-header class="px-3.5 py-3">
+            <app-brand-panel />
+        </hlm-sidebar-header>
+
+        <hlm-separator />
+
+        <hlm-sidebar-content>
+            <hlm-sidebar-group>
+                <div hlmSidebarGroupLabel>Basic</div>
+                <div hlmSidebarGroupContent>
+                    <ul hlmSidebarMenu>
+                        @for (navItem of navItems; track $index) {
+                        <li hlmSidebarMenuItem>
+                            <a hlmSidebarMenuButton [routerLink]="navItem.route"
+                                [isActive]="isCurrentPage(navItem.route)">
+                                <ng-icon [name]="navItem.icon" />
+                                <span class="capitalize">{{ navItem.label }}</span>
+                            </a>
+                        </li>
+                        }
+                    </ul>
+                </div>
+            </hlm-sidebar-group>
+        </hlm-sidebar-content>
+
+        <hlm-separator />
+        <hlm-sidebar-footer>
+            <hlm-menubar class="bg-transparent border-0">
+                <button [hlmMenubarTrigger]="options"
+                    class="flex justify-between items-center gap-3.5 cursor-pointer w-full px-0 pr-1.5">
+                    <section class="flex gap-2 items-center">
+                        <hlm-avatar>
+                            <span hlmAvatarFallback>RG</span>
+                        </hlm-avatar>
+
+                        <article class="text-left">
+                            <p class="text-[13px] capitalize">james samuel</p>
+                            <p class="text-xs text-muted-foreground max-w-30 text-ellipsis overflow-clip">
+                                james.samuel@example.com</p>
+                        </article>
+                    </section>
+
+                    <ng-icon name="lucideChevronsUpDown" />
+                </button>
+            </hlm-menubar>
+
+            <ng-template #options>
+                <hlm-dropdown-menu sideOffset="2" class="w-56">
+                    <hlm-dropdown-menu-group>
+                        <button hlmDropdownMenuItem>
+                            <ng-icon name="lucideUserRound" />
+                            <span class="capitalize">my profile</span>
+                        </button>
+                        <button hlmDropdownMenuItem>
+                            <ng-icon name="lucideSettings2" />
+                            <span class="capitalize">help & support</span>
+                        </button>
+
+                        <hlm-dropdown-menu-separator />
+                        <button hlmDropdownMenuItem>
+                            <ng-icon name="lucideLogOut" />
+                            <span class="capitalize">sign out</span>
+                        </button>
+                    </hlm-dropdown-menu-group>
+                </hlm-dropdown-menu>
+            </ng-template>
+        </hlm-sidebar-footer>
+    </hlm-sidebar>
+</hlm-sidebar-wrapper>
