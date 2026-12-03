@@ -3,6 +3,11 @@ import { authenticatedGuard } from './core/guard/authenticated.guard';
 import { guestGuard } from './core/guard/guest.guard';
 
 const appRoutes: Routes = [
+  {
+    path: 'auth',
+    redirectTo: 'auth/sign-in',
+    pathMatch: 'full',
+  },
     {
     path: 'auth',
     canActivate: [guestGuard],
