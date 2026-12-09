@@ -1,4 +1,4 @@
-﻿import { Directive, inject } from '@angular/core';
+import { Directive, inject } from '@angular/core';
 import { BrnAvatarImage } from '@spartan-ng/brain/avatar';
 import { classes } from '@spartan-ng/helm/utils';
 
@@ -12,7 +12,8 @@ import { classes } from '@spartan-ng/helm/utils';
 })
 export class HlmAvatarImage {
   public readonly canShow = inject(BrnAvatarImage).canShow;
+
   constructor() {
-    classes(() => 'spartan-avatar-image aspect-square size-full object-cover');
+    classes(() => 'rounded-full aspect-square size-full object-cover');
   }
 }

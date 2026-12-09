@@ -1,4 +1,4 @@
-﻿import { Directive } from '@angular/core';
+import { Directive } from '@angular/core';
 import { classes } from '@spartan-ng/helm/utils';
 
 @Directive({
@@ -11,7 +11,8 @@ import { classes } from '@spartan-ng/helm/utils';
 export class HlmAvatarGroup {
   constructor() {
     classes(
-      () => '*:data-[slot=avatar]:ring-background group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2',
+      () =>
+        '*:data-[slot=avatar]:ring-background group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2',
     );
   }
 }

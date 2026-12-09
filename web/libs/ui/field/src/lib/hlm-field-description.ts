@@ -38,7 +38,7 @@ export class HlmFieldDescription implements OnDestroy {
 
   constructor() {
     classes(() => [
-      'text-muted-foreground text-start text-xs/relaxed [[data-variant=legend]+&]:-mt-1.5 leading-normal font-normal group-has-data-horizontal/field:text-balance',
+      'text-muted-foreground text-start text-sm [[data-variant=legend]+&]:-mt-1.5 leading-normal font-normal group-has-data-horizontal/field:text-balance',
       'last:mt-0 nth-last-2:-mt-1',
       '[&>a:hover]:text-primary [&>a]:underline [&>a]:underline-offset-4',
     ]);

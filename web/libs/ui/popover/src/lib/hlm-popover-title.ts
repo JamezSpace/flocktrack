@@ -8,6 +8,6 @@ import { classes } from '@spartan-ng/helm/utils';
 })
 export class HlmPopoverTitle {
   constructor() {
-    classes(() => 'text-sm font-medium');
+    classes(() => 'font-medium');
   }
 }
