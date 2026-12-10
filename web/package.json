@@ -21,6 +21,8 @@
     "@ng-icons/core": ">=32.0.0 <34.0.0",
     "@ng-icons/lucide": ">=32.0.0 <34.0.0",
     "@spartan-ng/brain": "^1.11.0",
+    "@tanstack/angular-charts": "0.16.0",
+    "@tanstack/charts": "0.16.0",
     "class-variance-authority": "^0.7.0",
     "cn": "^0.5.2",
     "firebase": "^13.4.0",
