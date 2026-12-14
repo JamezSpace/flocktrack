@@ -1,4 +1,4 @@
-<hlm-sidebar-wrapper class="flex gap-3.5">
+<hlm-sidebar-wrapper class="flex md:gap-3.5">
     <hlm-sidebar>
         <hlm-sidebar-header class="px-3.5 py-3">
             <app-brand-panel />
@@ -12,9 +12,11 @@
                 <div hlmSidebarGroupContent>
                     <ul hlmSidebarMenu>
                         @for (navItem of navItems; track $index) {
-                        <li hlmSidebarMenuItem>
-                            <a hlmSidebarMenuButton [routerLink]="navItem.route"
-                                [isActive]="isCurrentPage(navItem.route)">
+                        <li hlmSidebarMenuItem class="mb-0.5">
+                            <a hlmSidebarMenuButton [routerLink]="navItem.route" routerLinkActive
+                                #activeLink="routerLinkActive" [isActive]="activeLink.isActive"
+                                [routerLinkActiveOptions]="navItem.label === 'attendance' ? attendanceLinkMatch : exactLinkMatch"
+                                ariaCurrentWhenActive="location" closeMobileSidebarOnClick>
                                 <ng-icon [name]="navItem.icon" />
                                 <span class="capitalize">{{ navItem.label }}</span>
                             </a>
@@ -69,7 +71,11 @@
         </hlm-sidebar-footer>
     </hlm-sidebar>
 
-    <ng-component class="flex-1 py-2.5">
+    <main class="min-w-0 flex-1 px-4 py-3 md:py-2.5 md:pr-5 md:pl-0">
+        @if (sidebar.isMobile()) {
+        <button hlmSidebarTrigger type="button" variant="outline" class="mb-3 size-10"
+            srOnlyText="Toggle workspace navigation" [attr.aria-expanded]="sidebar.openMobile()"></button>
+        }
         <router-outlet />
-    </ng-component>
+    </main>
 </hlm-sidebar-wrapper>

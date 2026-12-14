@@ -1,11 +1,11 @@
-import { Component } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { type IsActiveMatchOptions, RouterModule } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmMenubarImports } from '@spartan-ng/helm/menubar';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
-import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+import { HlmSidebarImports, HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { BrandPanel } from '../../../shared/brand-panel/brand-panel';
 import { lucideCalendar, lucideChevronsUpDown, lucideHeartHandshake, lucideHouse, lucideLogOut, lucideSettings2, lucideUserRound, lucideUsers } from '@ng-icons/lucide';
 
@@ -19,6 +19,18 @@ import { lucideCalendar, lucideChevronsUpDown, lucideHeartHandshake, lucideHouse
   ]
 })
 export class WorkspaceLayout {
+  protected readonly sidebar = inject(HlmSidebarService);
+  protected readonly exactLinkMatch: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  };
+  protected readonly attendanceLinkMatch: IsActiveMatchOptions = {
+    ...this.exactLinkMatch,
+    paths: 'subset',
+  };
+
   readonly navItems = [
     {
       label: 'home',
@@ -41,8 +53,4 @@ export class WorkspaceLayout {
       route: '/workspace/follow-up',
     },
   ];
-
-  isCurrentPage(route: string): boolean {
-    return window.location.pathname === route;
-  }
 }
