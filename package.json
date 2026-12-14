@@ -1,0 +1,12 @@
+{
+  "name": "flocktrack",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev:web": "pnpm --filter web start",
+    "build:web": "pnpm --filter web build",
+    "test:web": "pnpm --filter web test",
+    "db:migrate": "pnpm --filter api migrate"
+  }
+}
