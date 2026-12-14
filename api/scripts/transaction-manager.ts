@@ -1,0 +1,34 @@
+import { type PoolClient } from "pg";
+import { createDatabasePool } from "./postgres-client.ts";
+
+const pool = createDatabasePool();
+
+const withTransaction = async <T>(
+    callback: (client: PoolClient) => Promise<T>
+): Promise<T> => {
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const result = await callback(client);
+
+        await client.query("COMMIT");
+
+        return result;
+    } catch (error) {
+        try {
+            await client.query("ROLLBACK");
+        } catch (rollbackError) {
+            console.error("Transaction rollback failed:", rollbackError);
+        }
+
+        throw error;
+    } finally {
+        client.release();
+    }
+};
+
+const closeTransactionPool = () => pool.end();
+
+export { withTransaction, closeTransactionPool };
