@@ -1,0 +1,28 @@
+.active-service-content {
+  background:
+    linear-gradient(to top, rgb(10 8 16 / 90%), rgb(10 8 16 / 15%) 75%),
+    linear-gradient(to right, rgb(10 8 16 / 74%), transparent 70%),
+    url('/active.webp') center 45% / cover no-repeat #100e17;
+}
+
+.pulse-dot {
+  width: 6px;
+  aspect-ratio: 1;
+  flex: none;
+  background-color: var(--color-green-500);
+  border-radius: 50%;
+  animation: pulse-dot-pulsate 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse-dot-pulsate {
+  50% {
+    opacity: 0.5;
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot {
+    animation: none;
+  }
+}
