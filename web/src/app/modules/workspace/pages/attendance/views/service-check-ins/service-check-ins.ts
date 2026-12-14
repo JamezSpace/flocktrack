@@ -1,0 +1,138 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowLeft,
+  lucideChevronLeft,
+  lucideChevronRight,
+  lucideEllipsis,
+  lucideSearch,
+} from '@ng-icons/lucide';
+import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
+import { HlmBreadcrumbImports } from '@spartan-ng/helm/breadcrumb';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { createPageArray, HlmPaginationImports } from '@spartan-ng/helm/pagination';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { hlmH3 } from '@spartan-ng/helm/typography';
+import { AttendanceService } from '../../services/attendance.service';
+
+
+@Component({
+  selector: 'app-service-check-ins',
+  imports: [
+    HlmAvatarImports,
+    HlmBreadcrumbImports,
+    HlmButtonImports,
+    HlmCardImports,
+    HlmInputGroupImports,
+    HlmSelectImports,
+    HlmPaginationImports,
+    NgIcon,
+    NgTemplateOutlet,
+    RouterLink,
+  ],
+  templateUrl: './service-check-ins.html',
+  styleUrl: './service-check-ins.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  viewProviders: [
+    provideIcons({
+      lucideArrowLeft,
+      lucideChevronLeft,
+      lucideChevronRight,
+      lucideEllipsis,
+      lucideSearch,
+    }),
+  ],
+})
+export class ServiceCheckIns {
+  private readonly route = inject(ActivatedRoute);
+  private readonly attendanceService = inject(AttendanceService);
+  private readonly routeParams = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  private readonly serviceId = computed(() => this.routeParams().get('serviceId') ?? undefined);
+
+  readonly hlmH3 = hlmH3;
+  readonly PAGE_SIZE = 5;
+
+  protected readonly register = this.attendanceService.createRegisterResource(this.serviceId);
+  protected readonly service = computed(() =>
+    this.register.hasValue() ? this.register.value() : null,
+  );
+
+  protected readonly classificationOptions = [
+    { value: 'all', label: 'All classifications' },
+    { value: 'Member', label: 'Member' },
+    { value: 'Worker', label: 'Worker' },
+  ];
+  protected readonly sortOrderOptions = [
+    { value: 'newest', label: 'Newest first' },
+    { value: 'oldest', label: 'Oldest first' },
+  ];
+  protected readonly classificationLabel = (value: string) =>
+    this.classificationOptions.find((option) => option.value === value)?.label ?? '';
+  protected readonly sortOrderLabel = (value: string) =>
+    this.sortOrderOptions.find((option) => option.value === value)?.label ?? '';
+
+  protected readonly searchQuery = signal('');
+  protected readonly classification = signal('all');
+  protected readonly sortOrder = signal('newest');
+  protected readonly inspectedId = linkedSignal({
+    source: this.serviceId,
+    computation: (): string | null => null,
+  });
+  protected readonly hasFilters = computed(
+    () => Boolean(this.searchQuery().trim()) || this.classification() !== 'all',
+  );
+
+  protected readonly records = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase().replace(/\s+/g, ' ');
+    const classification = this.classification();
+    const direction = this.sortOrder() === 'oldest' ? 1 : -1;
+
+    return (this.service()?.checkIns ?? [])
+      .filter(
+        (record) =>
+          record.name.toLowerCase().includes(query) &&
+          (classification === 'all' || record.classification === classification),
+      )
+      .sort((first, second) => direction * first.time.localeCompare(second.time));
+  });
+
+  protected readonly currentPage = linkedSignal({ source: this.records, computation: () => 1 });
+  protected readonly pageCount = computed(() => Math.ceil(this.records().length / this.PAGE_SIZE));
+  protected readonly pageLinks = computed(() =>
+    createPageArray(this.currentPage(), this.PAGE_SIZE, this.records().length, 5),
+  );
+  protected readonly pageOffset = computed(() => (this.currentPage() - 1) * this.PAGE_SIZE);
+  protected readonly pageRecords = computed(() =>
+    this.records().slice(this.pageOffset(), this.pageOffset() + this.PAGE_SIZE),
+  );
+
+  protected goToPage(page: number): void {
+    if (page < 1 || page > this.pageCount() || page === this.currentPage()) return;
+
+    this.currentPage.set(page);
+    this.inspectedId.set(null);
+  }
+
+  protected toggleDetails(id: string): void {
+    this.inspectedId.update((current) => (current === id ? null : id));
+  }
+
+  protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.classification.set('all');
+  }
+}

@@ -11,8 +11,13 @@ const workspaceRoutes: Routes = [
                 loadComponent: () => import('./layout/workspace-layout/workspace-layout').then(page => Home)
             },
             {
+                path: 'attendance/services/:serviceId/check-ins',
+                title: 'Service check-ins',
+                loadComponent: () => import('./pages/attendance/views/service-check-ins/service-check-ins').then(page => page.ServiceCheckIns)
+            },
+            {
                 path: 'attendance',
-                loadComponent: () => import('./pages/attendance/attendance').then(page => page.Attendance)
+                loadComponent: () => import('./pages/attendance/views/attendance-overview/attendance-overview').then(page => page.AttendanceOverview)
             }
         ]
     },

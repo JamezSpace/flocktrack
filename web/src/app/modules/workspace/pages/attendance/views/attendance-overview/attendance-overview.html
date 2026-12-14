@@ -1,0 +1,142 @@
+<div class="mx-auto w-full max-w-6xl sm:py-3">
+  <section class="mb-2.5 flex items-center justify-between">
+    <article>
+      <h2 [class]="hlmH2">Attendance</h2>
+      <p>Track presence, check in members, and monitor attendance across services</p>
+    </article>
+
+    <button hlmBtn variant="default" class="capitalize cursor-pointer">
+      check in members
+    </button>
+  </section>
+
+  <div hlmButtonGroup class="py-3.5">
+    <div hlmButtonGroup>
+      <button hlmBtn variant="outline" class="capitalize cursor-pointer">this sunday</button>
+    </div>
+
+    <div hlmButtonGroup>
+      <button hlmBtn variant="outline" class="capitalize cursor-pointer">history</button>
+    </div>
+
+    <div hlmButtonGroup>
+      <button hlmBtn variant="outline" class="capitalize cursor-pointer">services</button>
+    </div>
+  </div>
+
+  @if (overview.isLoading()) {
+    <p role="status" class="mt-6 text-sm text-muted-foreground">Loading attendance…</p>
+  } @else if (overview.error()) {
+    <div class="mt-6 flex flex-col flex-wrap items-center gap-3">
+      <p role="alert" class="text-sm font-semibold">Could not load attendance.</p>
+      <button hlmBtn type="button" variant="outline" (click)="overview.reload()">Try again</button>
+    </div>
+  } @else {
+    @let service = activeService();
+    @let historyCount = attendanceTrend().length;
+
+    @if (service) {
+      <section class="flex flex-wrap gap-4">
+        <app-active-service [service]="service" class="grow basis-sm">
+          <button hlmBtn activeServiceAction type="button" variant="outline"
+            class="cursor-pointer border-white/65 bg-black/35 px-4 text-white hover:bg-black/55 hover:text-white focus-visible:ring-white/70 dark:border-white/65 dark:bg-black/35 dark:hover:bg-black/55">
+            <span>End Service</span>
+          </button>
+        </app-active-service>
+
+        <hlm-card size="sm" class="service-attendance-card w-full max-w-sm border border-border/80 bg-card/65 ring-0">
+          <div hlmCardContent class="flex flex-col gap-2">
+            <p class="text-muted-foreground">Service attendance</p>
+
+            <div class="flex items-baseline justify-between">
+              <p class="flex items-baseline gap-0.5 tabular-nums">
+                <strong class="text-xl leading-none font-semibold">{{ service.checkedIn }}</strong>
+                <span class="text-muted-foreground">/ {{ service.expected }}</span>
+              </p>
+              <p class="font-semibold text-(--success) tabular-nums">{{ attendancePercentage() }}%</p>
+            </div>
+
+            <app-segmented-progress class="block" [value]="service.checkedIn" [max]="service.expected"
+              [segments]="20" />
+
+            <p class="text-muted-foreground">Members checked in</p>
+          </div>
+        </hlm-card>
+      </section>
+
+      <hlm-input-group class="mt-6 bg-muted/65 sm:h-8 dark:bg-muted">
+        <hlm-input-group-addon class="ps-4 pe-2">
+          <ng-icon name="lucideSearch" aria-hidden="true" />
+        </hlm-input-group-addon>
+        <input hlmInputGroupInput type="search" aria-label="Search members by name" placeholder="Search member by name…"
+          class="h-full pe-4 text-lg sm:text-base md:text-base" />
+      </hlm-input-group>
+    } @else {
+      <p class="mt-6 text-sm text-muted-foreground">There’s no active service.</p>
+    }
+
+    <div class="mt-6 grid gap-4" [class]="service ? 'lg:grid-cols-2' : ''">
+      @if (service) {
+        <hlm-card class="min-w-0" role="region" aria-labelledby="recent-check-ins-title">
+          <header hlmCardHeader class="flex justify-between items-center">
+            <p id="recent-check-ins-title" [class]="hlmLarge + ' tracking-tighter'" hlmCardTitle>Recent Check-ins</p>
+
+            <a hlmBtn hlmCardAction variant="link" class="cursor-pointer self-center px-1 text-(--secondary-accent)"
+              [routerLink]="['/workspace/attendance/services', service.id, 'check-ins']">
+              View all
+            </a>
+          </header>
+
+          <ul hlmCardContent id="recent-check-ins-list" role="list" class="flex flex-col gap-2.5">
+            @for (checkIn of visibleCheckIns(); track checkIn.id) {
+            <li class="flex items-center gap-3">
+              <hlm-avatar size="lg" aria-hidden="true">
+                <span hlmAvatarFallback class="rounded-full bg-muted font-semibold">
+                  {{ checkIn.initials }}
+                </span>
+              </hlm-avatar>
+
+              <div class="min-w-0 flex-1">
+                <p class="text-base leading-tight font-semibold tracking-tight">{{ checkIn.name }}</p>
+                <p class="mt-0.5 text-muted-foreground">
+                  Checked in <span aria-hidden="true">&middot;</span>
+                  <time [attr.datetime]="checkIn.time">{{ checkIn.timeLabel }}</time>
+                </p>
+              </div>
+
+              <span class="grid size-5 shrink-0 place-items-center rounded-full bg-(--success) text-white dark:text-background"
+                aria-hidden="true">
+                <ng-icon name="lucideCheck" class="text-xs" />
+              </span>
+            </li>
+            } @empty {
+            <li class="text-sm text-muted-foreground">No recent check-ins yet.</li>
+            }
+          </ul>
+        </hlm-card>
+      }
+
+      <hlm-card class="min-w-0" role="region" aria-labelledby="attendance-trend-title">
+        <header hlmCardHeader class="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="attendance-trend-title" [class]="hlmLarge + ' tracking-tighter'" hlmCardTitle>Attendance Trend</h3>
+          @if (historyCount) {
+            <span class="rounded-md border border-border/80 bg-muted/50 px-2 py-1 text-xs text-muted-foreground">
+              Last {{ historyCount }} {{ historyCount === 1 ? 'service' : 'services' }}
+            </span>
+          }
+        </header>
+
+        <div hlmCardContent class="min-w-0">
+          @if (historyCount) {
+            <tanstack-chart hlmChart [options]="attendanceTrendOptions()" />
+            @if (overviewData()?.isSample) {
+              <p class="mt-2 text-xs text-muted-foreground">Sample data</p>
+            }
+          } @else {
+            <p class="text-sm text-muted-foreground">No attendance history yet.</p>
+          }
+        </div>
+      </hlm-card>
+    </div>
+  }
+</div>

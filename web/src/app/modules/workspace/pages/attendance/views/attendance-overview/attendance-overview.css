@@ -1,0 +1,11 @@
+.service-attendance-card {
+    background-image: radial-gradient(
+        ellipse at top left,
+        color-mix(in srgb, var(--secondary-soft) 90%, transparent),
+        transparent 75%
+    );
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 16%),
+        0 6px 18px rgb(0 0 0 / 8%);
+    backdrop-filter: blur(14px) saturate(140%);
+}

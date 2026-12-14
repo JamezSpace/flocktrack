@@ -1,0 +1,271 @@
+<div class="mx-auto w-full max-w-6xl  sm:py-3">
+  <nav hlmBreadcrumb aria-label="Breadcrumb" class="hidden sm:block">
+    <ol hlmBreadcrumbList class="gap-1 text-sm">
+      <li hlmBreadcrumbItem>
+        <a hlmBreadcrumbLink link="/workspace/attendance" class="hover:underline">Attendance</a>
+      </li>
+      <li hlmBreadcrumbSeparator></li>
+      <li hlmBreadcrumbItem>
+        <span hlmBreadcrumbPage>Check-ins</span>
+      </li>
+    </ol>
+  </nav>
+
+  <header class="my-2.75 flex items-start gap-3 sm:gap-4">
+    <a hlmBtn variant="outline" size="icon" routerLink="/workspace/attendance" aria-label="Back to attendance"
+      class="mt-1.5 size-7.5 bg-card">
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+    </a>
+
+    <div>
+      <h3 [class]="hlmH3 + ' font-display tracking-tight'">
+        Service check-ins
+      </h3>
+      <p class="text-muted-foreground">Browse check-ins recorded for this service.</p>
+    </div>
+  </header>
+
+  @if (register.isLoading()) {
+  <hlm-card class="mt-5 rounded-xl">
+    <p hlmCardContent role="status" class="text-muted-foreground">Loading check-in records…</p>
+  </hlm-card>
+  } @else if (register.error()) {
+  <hlm-card class="mt-5 rounded-xl">
+    <div hlmCardContent>
+      <p role="alert">Unable to load check-in records.</p>
+      <button hlmBtn type="button" variant="outline" class="mt-2 cursor-pointer" (click)="register.reload()">
+        Try again
+      </button>
+    </div>
+  </hlm-card>
+  } @else if (service(); as service) {
+  <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:gap-3" role="group" aria-label="Check-in filters">
+    <hlm-input-group class="h-8 rounded-lg bg-card sm:flex-1 dark:bg-muted/65">
+      <hlm-input-group-addon class="ps-3">
+        <ng-icon name="lucideSearch" aria-hidden="true" />
+      </hlm-input-group-addon>
+      <input #memberSearch hlmInputGroupInput type="search" aria-label="Search by member name"
+        placeholder="Search by member name…" class="h-full pe-3 text-lg sm:text-base md:text-base"
+        [value]="searchQuery()" (input)="searchQuery.set(memberSearch.value)" />
+    </hlm-input-group>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <hlm-select class="min-w-0" [value]="classification()" (valueChange)="classification.set($event ?? 'all')"
+        [itemToString]="classificationLabel">
+        <label for="check-in-classification" class="sr-only">Classification</label>
+        <hlm-select-trigger buttonId="check-in-classification" class="w-full bg-card dark:bg-muted/65">
+          <hlm-select-value placeholder="All classifications" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal class="p-1">
+          @for (option of classificationOptions; track option.value) {
+          <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+
+      <hlm-select class="min-w-0" [value]="sortOrder()" (valueChange)="sortOrder.set($event ?? 'newest')"
+        [itemToString]="sortOrderLabel">
+        <label for="check-in-sort" class="sr-only">Sort by check-in time</label>
+        <hlm-select-trigger buttonId="check-in-sort" class="w-full bg-card dark:bg-muted/65">
+          <hlm-select-value placeholder="Newest first" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal class="p-1">
+          @for (option of sortOrderOptions; track option.value) {
+          <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </div>
+
+  <section class="mt-5">
+    <hlm-card class="gap-0 rounded-xl border py-0 ring-0">
+      <div class="hidden w-full overflow-x-auto lg:block">
+        <table class="w-full min-w-[39rem] text-left text-base">
+          <caption class="sr-only">
+            Check-in records for
+            {{
+            service.name
+            }}
+          </caption>
+          <thead class="bg-muted/60 text-sm text-muted-foreground">
+            <tr>
+              <th scope="col" class="px-5 py-3 font-medium">Member</th>
+              <th scope="col" class="px-4 py-3 font-medium">Classification</th>
+              <th scope="col" class="px-4 py-3 font-medium whitespace-nowrap">Check-in time</th>
+              <th scope="col" class="px-4 py-3 font-medium whitespace-nowrap">Recorded by</th>
+              <th scope="col" class="w-14"><span class="sr-only">Details</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (record of pageRecords(); track record.id) {
+            <tr class="hover:bg-muted/30">
+              <th scope="row" class="px-5 py-1 font-semibold">
+                <div class="flex items-center gap-3">
+                  <ng-container [ngTemplateOutlet]="avatar"
+                    [ngTemplateOutletContext]="{ $implicit: record.initials }" />
+                  {{ record.name }}
+                </div>
+              </th>
+              <td class="px-4 py-3">
+                <ng-container [ngTemplateOutlet]="badge"
+                  [ngTemplateOutletContext]="{ $implicit: record.classification }" />
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap tabular-nums">
+                <time [attr.datetime]="service.date + 'T' + record.time">{{
+                  record.timeLabel
+                  }}</time>
+              </td>
+              <td class="px-4 py-3">{{ record.recordedBy }}</td>
+              <td class="pe-3">
+                <button hlmBtn type="button" variant="ghost" size="icon-sm" class="cursor-pointer rounded-md"
+                  [attr.aria-label]="'Inspect check-in for ' + record.name"
+                  [attr.aria-expanded]="inspectedId() === record.id" [attr.aria-controls]="
+                        inspectedId() === record.id ? 'desktop-check-in-' + record.id : null
+                      " (click)="toggleDetails(record.id)">
+                  <ng-icon name="lucideEllipsis" aria-hidden="true" />
+                </button>
+              </td>
+            </tr>
+            @if (inspectedId() === record.id) {
+            <tr [id]="'desktop-check-in-' + record.id">
+              <td colspan="5">
+                <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: record }" />
+              </td>
+            </tr>
+            }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (records().length) {
+      <ul role="list" class="divide-y divide-border lg:hidden">
+        @for (record of pageRecords(); track record.id) {
+        <li>
+          <div class="flex items-center gap-3 px-3 py-2.5">
+            <ng-container [ngTemplateOutlet]="avatar" [ngTemplateOutletContext]="{ $implicit: record.initials }" />
+            <div class="min-w-0 flex-1">
+              <p class="text-base leading-tight font-semibold">{{ record.name }}</p>
+              <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <time class="tabular-nums" [attr.datetime]="service.date + 'T' + record.time">{{ record.timeLabel
+                  }}</time>
+                <ng-container [ngTemplateOutlet]="badge"
+                  [ngTemplateOutletContext]="{ $implicit: record.classification }" />
+              </div>
+            </div>
+            <button hlmBtn type="button" variant="ghost" size="icon" class="cursor-pointer rounded-md"
+              [attr.aria-label]="'Inspect check-in for ' + record.name"
+              [attr.aria-expanded]="inspectedId() === record.id" [attr.aria-controls]="
+                      inspectedId() === record.id ? 'mobile-check-in-' + record.id : null
+                    " (click)="toggleDetails(record.id)">
+              <ng-icon name="lucideEllipsis" aria-hidden="true" />
+            </button>
+          </div>
+          @if (inspectedId() === record.id) {
+          <div [id]="'mobile-check-in-' + record.id" class="border-t">
+            <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: record }" />
+          </div>
+          }
+        </li>
+        }
+      </ul>
+      } @else {
+      <div class="p-6 text-center">
+        <p class="text-base font-medium">No check-ins found.</p>
+        @if (hasFilters()) {
+        <button hlmBtn type="button" variant="link" class="cursor-pointer" (click)="clearFilters()">
+          Clear filters
+        </button>
+        }
+      </div>
+      }
+
+      @if (records().length) {
+      <footer hlmCardFooter class="flex-wrap justify-center gap-x-4 gap-y-2 py-2.5 sm:justify-between">
+        <p role="status" class="text-xs text-muted-foreground tabular-nums">
+          Showing {{ pageOffset() + 1 }}–{{ pageOffset() + pageRecords().length }} of {{ records().length }}
+          {{ records().length === 1 ? 'check-in' : 'check-ins' }}
+        </p>
+
+        <nav hlmPagination aria-label="Check-in pages" class="sm:mx-0 sm:w-auto">
+          <ul hlmPaginationContent>
+            <li hlmPaginationItem>
+              <button hlmPaginationLink type="button" size="default" aria-label="Go to previous page"
+                class="rounded-md disabled:cursor-not-allowed disabled:opacity-45"
+                [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">
+                <ng-icon name="lucideChevronLeft" class="rtl:rotate-180" aria-hidden="true" />
+                <span class="hidden sm:inline">Previous</span>
+              </button>
+            </li>
+            @for (page of pageLinks(); track page === '...' ? 'ellipsis-' + $index : page) {
+            <li hlmPaginationItem>
+              @if (page === '...') {
+              <hlm-pagination-ellipsis />
+              } @else {
+              <button hlmPaginationLink type="button" class="rounded-md" [isActive]="currentPage() === page"
+                [attr.aria-label]="'Page ' + page" (click)="goToPage(page)">
+                {{ page }}
+              </button>
+              }
+            </li>
+            }
+            <li hlmPaginationItem>
+              <button hlmPaginationLink type="button" size="default" aria-label="Go to next page"
+                class="rounded-md disabled:cursor-not-allowed disabled:opacity-45"
+                [disabled]="currentPage() === pageCount()" (click)="goToPage(currentPage() + 1)">
+                <span class="hidden sm:inline">Next</span>
+                <ng-icon name="lucideChevronRight" class="rtl:rotate-180" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </footer>
+      }
+    </hlm-card>
+  </section>
+
+  <ng-template #avatar let-initials>
+    <hlm-avatar  aria-hidden="true">
+      <span hlmAvatarFallback class="rounded-full bg-muted font-semibold">{{ initials }}</span>
+    </hlm-avatar>
+  </ng-template>
+
+  <ng-template #badge let-classification>
+    <span class="classification-badge inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium"
+      [attr.data-classification]="classification">
+      {{ classification }}
+    </span>
+  </ng-template>
+
+  <ng-template #details let-record>
+    <dl class="grid grid-cols-2 gap-3 bg-muted/35 px-4 py-3 text-sm sm:grid-cols-3 sm:px-5">
+      <div>
+        <dt class="text-muted-foreground">Service</dt>
+        <dd class="mt-0.5 font-medium">{{ service.name }}</dd>
+      </div>
+      <div>
+        <dt class="text-muted-foreground">Check-in date and time</dt>
+        <dd class="mt-0.5 font-medium">
+          <time [attr.datetime]="service.date + 'T' + record.time">
+            {{ service.dateLabel }} · {{ record.timeLabel }}
+          </time>
+        </dd>
+      </div>
+      <div>
+        <dt class="text-muted-foreground">Recorded by</dt>
+        <dd class="mt-0.5 font-medium">{{ record.recordedBy }}</dd>
+      </div>
+    </dl>
+  </ng-template>
+  } @else {
+  <hlm-card class="rounded-xl">
+    <div hlmCardContent>
+      <h2 class="text-lg font-semibold">Service not found</h2>
+      <a routerLink="/workspace/attendance" class="mt-2 inline-block text-primary underline">
+        Return to attendance
+      </a>
+    </div>
+  </hlm-card>
+  }
+</div>
