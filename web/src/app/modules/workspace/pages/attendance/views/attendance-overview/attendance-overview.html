@@ -1,14 +1,14 @@
 <div class="mx-auto w-full max-w-6xl sm:py-3">
-  <section class="mb-2.5 flex items-center justify-between">
+  <header class="mb-2.5 flex items-center justify-between">
     <article>
-      <h2 [class]="hlmH2">Attendance</h2>
+      <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl mb-2.5">Attendance</h1>
       <p>Track presence, check in members, and monitor attendance across services</p>
     </article>
 
     <button hlmBtn variant="default" class="capitalize cursor-pointer">
       check in members
     </button>
-  </section>
+  </header>
 
   <div hlmButtonGroup class="py-3.5">
     <div hlmButtonGroup>
@@ -68,6 +68,7 @@
         <hlm-input-group-addon class="ps-4 pe-2">
           <ng-icon name="lucideSearch" aria-hidden="true" />
         </hlm-input-group-addon>
+
         <input hlmInputGroupInput type="search" aria-label="Search members by name" placeholder="Search member by name…"
           class="h-full pe-4 text-lg sm:text-base md:text-base" />
       </hlm-input-group>
