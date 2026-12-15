@@ -1,0 +1,89 @@
+:host {
+  display: block;
+  --people-accent: light-dark(#5e2fb7, #c8afff);
+  --people-accent-soft: light-dark(#eee7fb, #32234c);
+  --people-positive: light-dark(#166534, #bbf7c9);
+  --people-positive-soft: light-dark(#dcfce7, #204a31);
+  --people-warm: light-dark(#85480e, #fbd188);
+  --people-warm-soft: light-dark(#fff0cf, #513a25);
+  --people-panel: color-mix(in srgb, var(--card) 90%, var(--people-accent-soft));
+}
+
+.category-button {
+  cursor: pointer;
+  background: var(--card);
+}
+
+.category-button[aria-pressed='true'] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.summary-card,
+.directory-card,
+.filter-button {
+  background-color: var(--people-panel);
+}
+
+.summary-card[data-tone='total'] {
+  background-image: linear-gradient(125deg, var(--people-accent-soft), transparent 76%);
+}
+
+.summary-icon,
+.classification-badge,
+.status-badge,
+.member-avatar {
+  background-color: var(--muted);
+  color: var(--foreground);
+}
+
+[data-tone='total'] .summary-icon,
+.filter-count,
+.classification-badge[data-classification='Leader'] {
+  background-color: var(--people-accent-soft);
+  color: var(--people-accent);
+}
+
+[data-tone='active'] .summary-icon,
+.status-badge[data-status='Active'] {
+  background-color: var(--people-positive-soft);
+  color: var(--people-positive);
+}
+
+[data-tone='workers'] .summary-icon {
+  background-color: var(--people-warm-soft);
+  color: var(--people-warm);
+}
+
+.classification-badge[data-classification='Worker'] ng-icon {
+  color: var(--people-warm);
+}
+
+.directory-search,
+.directory-table-header {
+  background-color: color-mix(in srgb, var(--card) 65%, var(--muted));
+}
+
+.sort-button {
+  cursor: pointer;
+  color: var(--people-accent);
+}
+
+.filter-button,
+.people-primary {
+  cursor: pointer;
+}
+
+.people-primary,
+.page-link[data-active='true'] {
+  border-color: #8048dd;
+  background: linear-gradient(135deg, #783bdb, #6934c5);
+  color: #fff;
+}
+
+.people-primary:hover,
+.page-link[data-active='true']:hover {
+  background: #602bb8;
+  color: #fff;
+}

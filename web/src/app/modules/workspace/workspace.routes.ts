@@ -18,6 +18,11 @@ const workspaceRoutes: Routes = [
             {
                 path: 'attendance',
                 loadComponent: () => import('./pages/attendance/views/attendance-overview/attendance-overview').then(page => page.AttendanceOverview)
+            },
+            {
+                path: 'people',
+                title: 'People',
+                loadComponent: () => import('./pages/people/views/people/people').then(page => page.People)
             }
         ]
     },
