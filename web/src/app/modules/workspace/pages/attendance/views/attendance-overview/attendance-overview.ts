@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { hlmH2, hlmLarge } from '@spartan-ng/helm/typography';
@@ -41,6 +41,9 @@ export class AttendanceOverview {
 
   readonly hlmH2 = hlmH2;
   readonly hlmLarge = hlmLarge;
+
+  protected readonly views = ['This Sunday', 'History', 'Services'] as const;
+  protected readonly selectedView = signal<(typeof this.views)[number]>('This Sunday');
 
   protected readonly overview = this.attendanceService.createOverviewResource();
   protected readonly overviewData = computed(() =>

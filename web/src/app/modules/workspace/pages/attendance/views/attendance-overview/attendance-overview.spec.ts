@@ -28,6 +28,20 @@ describe('AttendanceOverview', () => {
     expect(component).toBeTruthy();
   });
 
+  it('selects This Sunday by default and presses only the chosen view', () => {
+    const page = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(page.querySelectorAll<HTMLButtonElement>('[aria-label="Attendance views"] button'));
+    const selected = () => buttons.filter(button => button.matches('[aria-pressed="true"]'))
+      .map(button => button.textContent?.trim());
+
+    expect(selected()).toEqual(['This Sunday']);
+    for (const label of ['History', 'Services', 'This Sunday']) {
+      buttons.find(button => button.textContent?.trim() === label)!.click();
+      fixture.detectChanges();
+      expect(selected()).toEqual([label]);
+    }
+  });
+
   it('shows the service and projects its End Service action', () => {
     const page = fixture.nativeElement as HTMLElement;
     const card = page.querySelector('app-active-service');
