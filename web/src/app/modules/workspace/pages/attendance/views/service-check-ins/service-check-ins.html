@@ -56,10 +56,12 @@
         <hlm-select-trigger buttonId="check-in-classification" class="w-full bg-card dark:bg-muted/65">
           <hlm-select-value placeholder="All classifications" />
         </hlm-select-trigger>
-        <hlm-select-content *hlmSelectPortal class="p-1">
-          @for (option of classificationOptions; track option.value) {
-          <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
-          }
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-group>
+            @for (option of classificationOptions; track option.value) {
+            <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
+            }
+          </hlm-select-group>
         </hlm-select-content>
       </hlm-select>
 
@@ -69,10 +71,12 @@
         <hlm-select-trigger buttonId="check-in-sort" class="w-full bg-card dark:bg-muted/65">
           <hlm-select-value placeholder="Newest first" />
         </hlm-select-trigger>
-        <hlm-select-content *hlmSelectPortal class="p-1">
-          @for (option of sortOrderOptions; track option.value) {
-          <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
-          }
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-group>
+            @for (option of sortOrderOptions; track option.value) {
+            <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
+            }
+          </hlm-select-group>
         </hlm-select-content>
       </hlm-select>
     </div>
