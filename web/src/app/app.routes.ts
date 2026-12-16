@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authenticatedGuard } from './core/guard/authenticated.guard';
 import { guestGuard } from './core/guard/guest.guard';
+import { environment } from '../environments/environment';
 
 const appRoutes: Routes = [
   {
@@ -16,7 +17,7 @@ const appRoutes: Routes = [
   },
   {
     path: 'workspace',
-    canActivate: [authenticatedGuard],
+    canActivate: [environment.bypassAuth ? () => true : authenticatedGuard],
     loadChildren: () =>
       import('./modules/workspace/workspace.routes').then(m => m.workspaceRoutes)
   },

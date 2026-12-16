@@ -1,4 +1,6 @@
 export const environment = {
+     bypassAuth: false,
+
      firebaseApiKey: "AIzaSyAc-yTMQHeNka4iUz8QJg7wwdYeIUQbuHc",
      firebaseAuthDomain: "rcfui-flocktrack.firebaseapp.com",
      firebaseProjectId: "rcfui-flocktrack",
