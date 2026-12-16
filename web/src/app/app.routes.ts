@@ -5,6 +5,11 @@ import { environment } from '../environments/environment';
 
 const appRoutes: Routes = [
   {
+    path: '',
+    redirectTo: 'workspace',
+    pathMatch: 'full',
+  },
+  {
     path: 'auth',
     redirectTo: 'auth/sign-in',
     pathMatch: 'full',
