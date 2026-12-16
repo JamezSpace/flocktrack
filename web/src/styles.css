@@ -7,6 +7,7 @@
 
 
 @import '@spartan-ng/brain/hlm-tailwind-preset.css';
+
 @theme {
   --font-sans: 'DM Sans', Arial, sans-serif;
   --font-display: 'Outfit', sans-serif;
@@ -68,16 +69,23 @@ html {
   --primary-foreground: #ffffff;
 
   /* Secondary */
-  --secondary: var(--brand-indigo);
+  --secondary: var(--surface-elevated);
+  --secondary-foreground: var(--foreground);
   --secondary-accent: var(--brand-indigo);
   --secondary-soft: #eeeefa;
-  --secondary-foreground: #ffffff;
+  --selected: var(--primary-soft);
+  --selected-foreground: var(--primary);
+  --selected-border: var(--primary);
 
   /* Feedback */
   --success: #15803d;
+  --success-soft: #dcfce7;
   --warning: #a16207;
+  --warning-soft: #fef3c7;
   --danger: #be123c;
+  --danger-soft: #ffe4e6;
   --info: #2563eb;
+  --info-soft: #dbeafe;
 
   /* Geometry */
   --radius: 0.25rem;
@@ -151,9 +159,13 @@ html {
 
   /* Feedback */
   --success: #4ade80;
+  --success-soft: #143322;
   --warning: #fbbf24;
+  --warning-soft: #382b12;
   --danger: #fb7185;
+  --danger-soft: #381923;
   --info: #60a5fa;
+  --info-soft: #172c48;
 
   /* Charts */
   --chart-1: oklch(0.488 0.243 264.376);
@@ -170,5 +182,16 @@ html {
 
   body {
     @apply bg-background text-foreground text-base font-sans;
+  }
+}
+
+[hlmBtn][aria-pressed='true'] {
+  background-color: var(--selected);
+  color: var(--selected-foreground);
+  border-color: var(--selected-border);
+
+  &:hover {
+    background-color: var(--selected);
+    color: var(--selected-foreground);
   }
 }
