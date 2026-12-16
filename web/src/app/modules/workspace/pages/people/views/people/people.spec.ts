@@ -30,6 +30,30 @@ describe('People', () => {
     expect(page.querySelector('tbody')?.textContent).toContain('Oluwaseun Adeyemi');
   });
 
+  it('keeps the pressed category in sync with the directory', () => {
+    const group = page.querySelector('[aria-label="Member categories"]')!;
+    const buttons = Array.from(group.querySelectorAll('button'));
+    const pressed = () => buttons.filter(button => button.getAttribute('aria-pressed') === 'true');
+    const initialRows = page.querySelector('tbody')!.textContent;
+    expect(pressed()).toEqual([buttons[0]]);
+
+    for (const [label, selector] of [
+      ['Workers', '[data-classification="Worker"]'],
+      ['Leaders', '[data-classification="Leader"]'],
+      ['Inactive', '[data-status="Inactive"]'],
+      ['All Members', ''],
+    ]) {
+      const button = buttons.find(item => item.textContent?.trim() === label)!;
+      button.click();
+      fixture.detectChanges();
+      expect(pressed()).toEqual([button]);
+      const rows = Array.from(page.querySelectorAll('tbody tr'));
+      expect(rows.length).toBeGreaterThan(0);
+      if (selector) expect(rows.every(row => row.querySelector(selector))).toBe(true);
+    }
+    expect(page.querySelector('tbody')!.textContent).toBe(initialRows);
+  });
+
   it('resets pagination when switching to workers', () => {
     page.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!.click();
     fixture.detectChanges();

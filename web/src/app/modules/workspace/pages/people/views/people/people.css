@@ -1,33 +1,64 @@
 :host {
   display: block;
-  --people-accent: light-dark(#5e2fb7, #c8afff);
-  --people-accent-soft: light-dark(#eee7fb, #32234c);
-  --people-positive: light-dark(#166534, #bbf7c9);
-  --people-positive-soft: light-dark(#dcfce7, #204a31);
-  --people-warm: light-dark(#85480e, #fbd188);
-  --people-warm-soft: light-dark(#fff0cf, #513a25);
-  --people-panel: color-mix(in srgb, var(--card) 90%, var(--people-accent-soft));
-}
 
-.category-button {
-  cursor: pointer;
-  background: var(--card);
-}
+  --people-accent: var(--secondary-accent);
+  --people-accent-soft: var(--secondary-soft);
 
-.category-button[aria-pressed='true'] {
-  border-color: var(--foreground);
-  background: var(--foreground);
-  color: var(--background);
+  --people-positive: var(--success);
+  --people-positive-soft: var(--success-soft);
+
+  --people-warm: var(--warning);
+  --people-warm-soft: var(--warning-soft);
+
+  --people-panel: var(--card);
 }
 
 .summary-card,
-.directory-card,
-.filter-button {
+.directory-card {
   background-color: var(--people-panel);
 }
 
-.summary-card[data-tone='total'] {
-  background-image: linear-gradient(125deg, var(--people-accent-soft), transparent 76%);
+.summary-card {
+  --summary-tint: var(--people-accent-soft);
+  position: relative;
+  isolation: isolate;
+}
+
+.summary-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, var(--summary-tint), transparent 85%);
+  opacity: 0;
+}
+
+.summary-card:hover::before {
+  opacity: 1;
+}
+
+.summary-card[data-tone='active'] {
+  --summary-tint: var(--people-positive-soft);
+}
+
+.summary-card[data-tone='workers'] {
+  --summary-tint: var(--people-warm-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary-card {
+    transition: scale 300ms ease;
+  }
+
+  .summary-card:hover {
+    scale: 1.02;
+  }
+
+  .summary-card::before {
+    transition: opacity 400ms ease;
+  }
 }
 
 .summary-icon,
@@ -68,22 +99,4 @@
 .sort-button {
   cursor: pointer;
   color: var(--people-accent);
-}
-
-.filter-button,
-.people-primary {
-  cursor: pointer;
-}
-
-.people-primary,
-.page-link[data-active='true'] {
-  border-color: #8048dd;
-  background: linear-gradient(135deg, #783bdb, #6934c5);
-  color: #fff;
-}
-
-.people-primary:hover,
-.page-link[data-active='true']:hover {
-  background: #602bb8;
-  color: #fff;
 }

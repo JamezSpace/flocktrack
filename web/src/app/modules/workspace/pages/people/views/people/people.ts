@@ -22,6 +22,7 @@ import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmFieldImports } from "@spartan-ng/helm/field";
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { createPageArray, HlmPaginationImports } from '@spartan-ng/helm/pagination';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
@@ -32,8 +33,6 @@ import { PeopleService } from '../../services/people.service';
 
 type DirectoryCategory = 'all' | 'Worker' | 'Leader' | 'Inactive';
 type NameSort = 'none' | 'ascending' | 'descending';
-
-const PAGE_SIZE = 10;
 
 @Component({
   imports: [
@@ -46,6 +45,7 @@ const PAGE_SIZE = 10;
     HlmButtonImports,
     HlmCardImports,
     HlmInputImports,
+    HlmFieldImports,
     HlmInputGroupImports,
     HlmPaginationImports,
     HlmSelectImports,
@@ -79,6 +79,7 @@ export class People {
   private readonly peopleService = inject(PeopleService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly nameCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+  private readonly PAGE_SIZE = 10;
 
   protected readonly categories: readonly { value: DirectoryCategory; label: string }[] = [
     { value: 'all', label: 'All Members' },
@@ -176,13 +177,13 @@ export class People {
   });
 
   protected readonly page = linkedSignal({ source: this.filteredMembers, computation: () => 1 });
-  protected readonly pageCount = computed(() => Math.ceil(this.filteredMembers().length / PAGE_SIZE));
-  protected readonly pageOffset = computed(() => (this.page() - 1) * PAGE_SIZE);
+  protected readonly pageCount = computed(() => Math.ceil(this.filteredMembers().length / this.PAGE_SIZE));
+  protected readonly pageOffset = computed(() => (this.page() - 1) * this.PAGE_SIZE);
   protected readonly pageMembers = computed(() =>
-    this.filteredMembers().slice(this.pageOffset(), this.pageOffset() + PAGE_SIZE),
+    this.filteredMembers().slice(this.pageOffset(), this.pageOffset() + this.PAGE_SIZE),
   );
   protected readonly pageLinks = computed(() =>
-    createPageArray(this.page(), PAGE_SIZE, this.filteredMembers().length, 5),
+    createPageArray(this.page(), this.PAGE_SIZE, this.filteredMembers().length, 5),
   );
 
   protected selectCategory(category: DirectoryCategory): void {

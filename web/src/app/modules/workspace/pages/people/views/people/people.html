@@ -7,41 +7,35 @@
 
 
   <div hlmButtonGroup class="py-3.5" aria-label="Member categories">
+    @for (item of categories; track item.value) {
     <div hlmButtonGroup>
-      <button hlmBtn variant="secondary" class="capitalize cursor-pointer">all members</button>
+      <button hlmBtn type="button" variant="outline" class="cursor-pointer"
+        [attr.aria-pressed]="category() === item.value" (click)="selectCategory(item.value)">
+        {{ item.label }}
+      </button>
     </div>
-
-    <div hlmButtonGroup>
-      <button hlmBtn variant="secondary" class="capitalize cursor-pointer">workers</button>
-    </div>
-
-    <div hlmButtonGroup>
-      <button hlmBtn variant="secondary" class="capitalize cursor-pointer">leaders</button>
-    </div>
-
-    <div hlmButtonGroup>
-      <button hlmBtn variant="secondary" class="capitalize cursor-pointer">inactive</button>
-    </div>
+    }
   </div>
 
   <section aria-label="Membership summary" class="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
     @for (metric of summary(); track metric.tone) {
-    <div hlmCard class="summary-card min-w-0 rounded-xl py-0" [attr.data-tone]="metric.tone">
-      <div hlmCardContent class="flex h-full items-center gap-2.5 p-3 sm:gap-3 sm:p-4">
+    <div hlmCard class="summary-card rounded-xl py-0" [attr.data-tone]="metric.tone">
+      <div hlmCardContent class="flex items-center gap-2.5 p-3 sm:gap-3 sm:p-4">
         <span class="summary-icon grid size-9 shrink-0 place-items-center rounded-lg sm:size-11">
           <ng-icon [name]="metric.icon" class="text-lg sm:text-xl" aria-hidden="true" />
         </span>
-        <dl class="flex min-w-0 flex-col leading-tight">
-          <dt class="order-last mt-0.5 text-xs text-muted-foreground sm:text-sm">{{ metric.label }}</dt>
-          <dd class="font-display text-xl font-semibold tabular-nums sm:text-2xl">{{ metric.count | number }}</dd>
-        </dl>
+
+        <div class="flex flex-col leading-tight">
+          <h2 class="order-last mt-0.5 text-xs text-muted-foreground sm:text-sm">{{ metric.label }}</h2>
+          <p class="font-display text-xl font-semibold tabular-nums sm:text-2xl">{{ metric.count | number }}</p>
+        </div>
       </div>
     </div>
     }
   </section>
 
   <section aria-label="Member directory" class="space-y-4">
-    <div class="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3">
+    <div class="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3 mt-3.5">
       <hlm-input-group class="directory-search col-span-2 min-w-0 rounded-xl sm:flex-1">
         <hlm-input-group-addon class="ps-3">
           <ng-icon name="lucideSearch" aria-hidden="true" />
@@ -62,22 +56,21 @@
       </button>
 
       <hlm-sheet #addSheet="hlmSheet" side="right" class="block">
-        <button hlmBtn hlmSheetTrigger type="button" class="people-primary w-full">
+        <button hlmBtn hlmSheetTrigger type="button" class="cursor-pointer w-full">
           <ng-icon name="lucidePlus" aria-hidden="true" />
           Add Member
         </button>
 
         <hlm-sheet-content *hlmSheetPortal class="gap-5 overflow-y-auto p-5 data-[side=right]:w-full sm:p-6">
           <hlm-sheet-header class="p-0 pr-8">
-            <h2 hlmSheetTitle class="font-display text-2xl">Add Member</h2>
+            <h2 hlmSheetTitle class="font-display text-2xl font-bold">Add Member</h2>
             <p hlmSheetDescription>Enter the member’s contact and group details.</p>
           </hlm-sheet-header>
 
           <form [formGroup]="memberForm" (ngSubmit)="addMember(addSheet)" class="space-y-4">
-            <div class="space-y-1.5">
-              <label for="new-member-name" class="block font-medium">Full name</label>
+            <div hlmField>
+              <label for="new-member-name" hlmFieldLabel>Full name</label>
               <input hlmInput id="new-member-name" formControlName="name" type="text" autocomplete="name" required
-                class="h-10 w-full"
                 [attr.aria-invalid]="memberForm.controls.name.touched && memberForm.controls.name.invalid"
                 [attr.aria-describedby]="memberForm.controls.name.touched && memberForm.controls.name.invalid ? 'new-member-name-error' : null" />
               @if (memberForm.controls.name.touched && memberForm.controls.name.invalid) {
@@ -85,10 +78,9 @@
               }
             </div>
 
-            <div class="space-y-1.5">
-              <label for="new-member-phone" class="block font-medium">Phone number</label>
+            <div hlmField>
+              <label for="new-member-phone" hlmFieldLabel>Phone number</label>
               <input hlmInput id="new-member-phone" formControlName="phone" type="tel" autocomplete="tel" required
-                class="h-10 w-full"
                 [attr.aria-invalid]="memberForm.controls.phone.touched && memberForm.controls.phone.invalid"
                 [attr.aria-describedby]="memberForm.controls.phone.touched && memberForm.controls.phone.invalid ? 'new-member-phone-error' : null" />
               @if (memberForm.controls.phone.touched && memberForm.controls.phone.invalid) {
@@ -96,35 +88,46 @@
               }
             </div>
 
-            <div class="space-y-1.5">
-              <label for="new-member-classification" class="block font-medium">Classification</label>
-              <select id="new-member-classification" formControlName="classification"
-                class="h-10 w-full rounded-md border border-input bg-background px-3 focus-visible:outline-2">
-                @for (classification of classifications; track classification) {
-                <option [value]="classification">{{ classification }}</option>
-                }
-              </select>
+            <div hlmField>
+              <label for="new-member-classification" hlmFieldLabel>Classification</label>
+              <hlm-select formControlName="classification" class="w-full">
+                <hlm-select-trigger buttonId="new-member-classification" class="w-full">
+                  <hlm-select-value placeholder="Choose a classification" />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  <hlm-select-group>
+                    @for (classification of classifications; track classification) {
+                    <hlm-select-item [value]="classification">{{ classification }}</hlm-select-item>
+                    }
+                  </hlm-select-group>
+                </hlm-select-content>
+              </hlm-select>
             </div>
 
-            <div class="space-y-1.5">
-              <label for="new-member-unit" class="block font-medium">Unit / Group</label>
-              <input hlmInput id="new-member-unit" formControlName="unit" list="people-units" required
-                class="h-10 w-full"
-                [attr.aria-invalid]="memberForm.controls.unit.touched && memberForm.controls.unit.invalid"
-                [attr.aria-describedby]="memberForm.controls.unit.touched && memberForm.controls.unit.invalid ? 'new-member-unit-error' : null" />
-              <datalist id="people-units">
-                @for (unit of units(); track unit) {
-                <option [value]="unit"></option>
-                }
-              </datalist>
+            <div hlmField>
+              <label for="new-member-unit" hlmFieldLabel>Unit / Group</label>
+              <hlm-select formControlName="unit" class="w-full" required>
+                <hlm-select-trigger buttonId="new-member-unit" class="w-full"
+                  [aria-invalid]="memberForm.controls.unit.touched && memberForm.controls.unit.invalid"
+                  [attr.aria-describedby]="memberForm.controls.unit.touched && memberForm.controls.unit.invalid ? 'new-member-unit-error' : null">
+                  <hlm-select-value placeholder="Choose a unit or group" />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  <hlm-select-group>
+                    @for (unit of units(); track unit) {
+                    <hlm-select-item [value]="unit">{{ unit }}</hlm-select-item>
+                    }
+                  </hlm-select-group>
+                </hlm-select-content>
+              </hlm-select>
               @if (memberForm.controls.unit.touched && memberForm.controls.unit.invalid) {
-              <p id="new-member-unit-error" class="text-sm text-destructive">Enter a unit or group.</p>
+              <p id="new-member-unit-error" class="text-sm text-destructive">Choose a unit or group.</p>
               }
             </div>
 
             <div class="flex flex-wrap justify-end gap-2 pt-2">
               <button hlmBtn hlmSheetClose type="button" variant="outline">Cancel</button>
-              <button hlmBtn type="submit" class="people-primary">Add Member</button>
+              <button hlmBtn type="submit" class="cursor-pointer">Add Member</button>
             </div>
           </form>
         </hlm-sheet-content>
@@ -136,32 +139,36 @@
       <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <hlm-select [value]="unitFilter() ?? ''" (valueChange)="unitFilter.set($event || null)">
           <label for="people-unit-filter" class="mb-1.5 block text-sm font-medium">Unit / Group</label>
-          <hlm-select-trigger buttonId="people-unit-filter" class="h-10 w-full">
+          <hlm-select-trigger buttonId="people-unit-filter" class="w-full">
             <hlm-select-value placeholder="All units" />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
-            <hlm-select-item value="">All units</hlm-select-item>
-            @for (unit of units(); track unit) {
-            <hlm-select-item [value]="unit">{{ unit }}</hlm-select-item>
-            }
+            <hlm-select-group>
+              <hlm-select-item value="">All units</hlm-select-item>
+              @for (unit of units(); track unit) {
+              <hlm-select-item [value]="unit">{{ unit }}</hlm-select-item>
+              }
+            </hlm-select-group>
           </hlm-select-content>
         </hlm-select>
 
         <hlm-select [value]="category() === 'Inactive' ? 'Inactive' : statusFilter() ?? ''"
           [disabled]="category() === 'Inactive'" (valueChange)="selectStatus($event)">
           <label for="people-status-filter" class="mb-1.5 block text-sm font-medium">Status</label>
-          <hlm-select-trigger buttonId="people-status-filter" class="h-10 w-full">
+          <hlm-select-trigger buttonId="people-status-filter" class="w-full">
             <hlm-select-value placeholder="All statuses" />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
-            <hlm-select-item value="">All statuses</hlm-select-item>
-            @for (status of statuses; track status) {
-            <hlm-select-item [value]="status">{{ status }}</hlm-select-item>
-            }
+            <hlm-select-group>
+              <hlm-select-item value="">All statuses</hlm-select-item>
+              @for (status of statuses; track status) {
+              <hlm-select-item [value]="status">{{ status }}</hlm-select-item>
+              }
+            </hlm-select-group>
           </hlm-select-content>
         </hlm-select>
 
-        <button hlmBtn type="button" variant="ghost" class="h-10 justify-self-start sm:justify-self-end"
+        <button hlmBtn type="button" variant="ghost" class="justify-self-start sm:justify-self-end"
           [disabled]="filterCount() === 0" (click)="unitFilter.set(null); statusFilter.set(null)">Reset filters</button>
       </div>
       }
@@ -290,33 +297,38 @@
       @if (selectedMember(); as member) {
       <hlm-sheet-header class="p-0 pr-8">
         <h2 hlmSheetTitle class="font-display text-2xl">{{ member.name }}</h2>
-        <p hlmSheetDescription>Member ID {{ member.id }}</p>
+        <p hlmSheetDescription>Member ID: {{ member.id }}</p>
       </hlm-sheet-header>
-      <dl class="grid grid-cols-2 gap-x-3 gap-y-5 border-t border-border pt-5">
-        <div>
-          <dt class="text-muted-foreground">Status</dt>
-          <dd class="mt-1">
-            <ng-container [ngTemplateOutlet]="statusBadge" [ngTemplateOutletContext]="{ $implicit: member.status }" />
-          </dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground">Classification</dt>
-          <dd class="mt-1 font-medium">{{ member.classification }}</dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground">Unit / Group</dt>
-          <dd class="mt-1 font-medium">{{ member.unit }}</dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground">Joined</dt>
-          <dd class="mt-1 font-medium"><time [attr.datetime]="member.joinedOn">{{ member.joinedOn | date: 'mediumDate'
-              }}</time></dd>
-        </div>
-        <div class="col-span-2">
-          <dt class="text-muted-foreground">Phone number</dt>
-          <dd class="mt-1 font-medium">{{ member.phone }}</dd>
-        </div>
-      </dl>
+
+      <ul class="grid grid-cols-2 gap-x-3 gap-y-5 border-t border-border pt-5">
+        <li>
+          <h3 class="text-muted-foreground">Status</h3>
+          <p class="mt-1 font-medium">
+            {{ member.status }}
+          </p>
+        </li>
+
+        <li>
+          <h3 class="text-muted-foreground">Classification</h3>
+          <p class="mt-1 font-medium">{{ member.classification }}</p>
+        </li>
+
+        <li>
+          <h3 class="text-muted-foreground">Unit / Group</h3>
+          <p class="mt-1 font-medium">{{ member.unit }}</p>
+        </li>
+
+        <li>
+          <h3 class="text-muted-foreground">Joined</h3>
+          <p class="mt-1 font-medium"><time [attr.datetime]="member.joinedOn">{{ member.joinedOn | date: 'mediumDate'
+              }}</time></p>
+        </li>
+
+        <li class="col-span-2">
+          <h3 class="text-muted-foreground">Phone number</h3>
+          <p class="mt-1 font-medium">{{ member.phone }}</p>
+        </li>
+      </ul>
       }
     </hlm-sheet-content>
   </hlm-sheet>
