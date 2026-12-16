@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { stubLayoutApis } from '../../../../testing/stub-layout-apis';
 import { People } from './people';
 
 describe('People', () => {
+  stubLayoutApis();
+
   let fixture: ComponentFixture<People>;
   let page: HTMLElement;
 
@@ -28,6 +31,37 @@ describe('People', () => {
 
     expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
     expect(page.querySelector('tbody')?.textContent).toContain('Oluwaseun Adeyemi');
+  });
+
+  it('adds a member with the selected classification and unit', async () => {
+    const choose = async (id: string, label: string) => {
+      document.getElementById(id)!.click();
+      await fixture.whenStable();
+      const options = document.querySelectorAll<HTMLElement>('hlm-select-item[role="option"]');
+      const option = Array.from(options).find(item => item.textContent?.trim() === label);
+      expect(option).toBeDefined();
+      option!.click();
+      await fixture.whenStable();
+    };
+
+    page.querySelector<HTMLButtonElement>('button[hlmSheetTrigger]')!.click();
+    await fixture.whenStable();
+    const form = document.querySelector<HTMLFormElement>('hlm-sheet-content form')!;
+    for (const [field, value] of [['name', 'Ada Test'], ['phone', '08012345678']]) {
+      const input = form.querySelector<HTMLInputElement>('#new-member-' + field)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    await choose('new-member-classification', 'Worker');
+    await choose('new-member-unit', 'Media');
+    form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await fixture.whenStable();
+
+    const row = Array.from(page.querySelectorAll('tbody tr')).find(
+      item => item.textContent?.includes('Ada Test'),
+    );
+    expect(row?.textContent).toContain('Media');
+    expect(row?.querySelector('[data-classification="Worker"]')).toBeTruthy();
   });
 
   it('keeps the pressed category in sync with the directory', () => {

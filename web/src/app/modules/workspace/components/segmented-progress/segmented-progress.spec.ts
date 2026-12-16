@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SegmentedProgress } from './segmented-progress';
 
 describe('SegmentedProgress', () => {
-  let component: SegmentedProgress;
   let fixture: ComponentFixture<SegmentedProgress>;
 
   beforeEach(async () => {
@@ -11,11 +10,13 @@ describe('SegmentedProgress', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(SegmentedProgress);
-    component = fixture.componentInstance;
+    fixture.componentRef.setInput('value', 3);
+    fixture.componentRef.setInput('max', 4);
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('reports progress as a percentage', () => {
+    const bar = fixture.nativeElement.querySelector('[role="progressbar"]');
+    expect(bar.getAttribute('aria-valuenow')).toBe('75');
   });
 });
