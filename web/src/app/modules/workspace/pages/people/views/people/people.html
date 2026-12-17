@@ -1,5 +1,5 @@
 <div class="mx-auto w-full max-w-6xl py-3">
-  <header class="mb-2.5">
+  <header class="mb-5">
     <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl mb-2.5">People</h1>
 
     <p>Manage members, view profiles, and keep member information up to date.</p>
@@ -42,7 +42,7 @@
         </hlm-input-group-addon>
 
         <input #search hlmInputGroupInput type="search" aria-label="Search by name, phone or ID"
-          placeholder="Search by name, phone or ID…" class="h-full min-w-0 text-lg sm:text-base" [value]="searchQuery()"
+          placeholder="Search by name, phone or ID…" class="h-full min-w-0" [value]="searchQuery()"
           (input)="searchQuery.set(search.value)" />
       </hlm-input-group>
 
