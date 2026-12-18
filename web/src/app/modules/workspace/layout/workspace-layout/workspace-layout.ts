@@ -1,3 +1,4 @@
+import { MobileHeader } from '../../components/mobile-header/mobile-header';
 import { MobileBottomNavComponent } from '../../components/mobile-nav-bar/mobile-nav-bar';
 import { workspaceIcons, workspaceNavigation } from '../../workspace-navigation';
 import { Component, inject } from '@angular/core';
