@@ -1,5 +1,6 @@
 <hlm-sidebar-wrapper [class]="sidebar.isMobile() ? 'flex flex-col' : 'flex gap-3.5'">
     @if (sidebar.isMobile()) {
+    <app-mobile-header [accountMenu]="options" />
     <app-mobile-nav-bar />
     } @else {
     <hlm-sidebar>

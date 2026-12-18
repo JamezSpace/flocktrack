@@ -1,0 +1,17 @@
+<header class="flex min-h-14 items-center justify-between gap-3">
+  <a routerLink="/workspace" aria-label="Flocktrack home" class="flex min-h-11 items-center">
+    <app-brand-panel />
+  </a>
+
+  <button
+    type="button"
+    aria-label="Account menu"
+    [hlmDropdownMenuTrigger]="accountMenu()"
+    align="end"
+    class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-muted"
+  >
+    <hlm-avatar>
+      <span hlmAvatarFallback class="bg-primary text-primary-foreground">RG</span>
+    </hlm-avatar>
+  </button>
+</header>
