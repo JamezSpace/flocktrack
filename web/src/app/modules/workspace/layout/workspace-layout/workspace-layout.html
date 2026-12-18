@@ -1,4 +1,8 @@
-<hlm-sidebar-wrapper class="flex md:gap-3.5">
+<hlm-sidebar-wrapper [class]="sidebar.isMobile() ? 'flex flex-col' : 'flex gap-3.5'">
+    @if (sidebar.isMobile()) {
+    <app-mobile-header [accountMenu]="options" />
+    <app-mobile-nav-bar />
+    } @else {
     <hlm-sidebar>
         <hlm-sidebar-header class="px-3.5 py-3">
             <app-brand-panel />
@@ -11,14 +15,14 @@
                 <div hlmSidebarGroupLabel>Basic</div>
                 <div hlmSidebarGroupContent>
                     <ul hlmSidebarMenu>
-                        @for (navItem of navItems; track $index) {
+                        @for (navItem of navItems; track navItem.route) {
                         <li hlmSidebarMenuItem class="mb-0.5">
                             <a hlmSidebarMenuButton [routerLink]="navItem.route" routerLinkActive
                                 #activeLink="routerLinkActive" [isActive]="activeLink.isActive"
-                                [routerLinkActiveOptions]="navItem.label === 'attendance' ? attendanceLinkMatch : exactLinkMatch"
-                                ariaCurrentWhenActive="location" closeMobileSidebarOnClick>
+                                [routerLinkActiveOptions]="navItem.match"
+                                ariaCurrentWhenActive="location">
                                 <ng-icon [name]="navItem.icon" />
-                                <span class="capitalize">{{ navItem.label }}</span>
+                                <span>{{ navItem.label }}</span>
                             </a>
                         </li>
                         }
@@ -47,35 +51,32 @@
                     <ng-icon name="lucideChevronsUpDown" />
                 </button>
             </hlm-menubar>
-
-            <ng-template #options>
-                <hlm-dropdown-menu sideOffset="2" class="w-56">
-                    <hlm-dropdown-menu-group>
-                        <button hlmDropdownMenuItem>
-                            <ng-icon name="lucideUserRound" />
-                            <span class="capitalize">my profile</span>
-                        </button>
-                        <button hlmDropdownMenuItem>
-                            <ng-icon name="lucideSettings2" />
-                            <span class="capitalize">help & support</span>
-                        </button>
-
-                        <hlm-dropdown-menu-separator />
-                        <button hlmDropdownMenuItem>
-                            <ng-icon name="lucideLogOut" />
-                            <span class="capitalize">sign out</span>
-                        </button>
-                    </hlm-dropdown-menu-group>
-                </hlm-dropdown-menu>
-            </ng-template>
         </hlm-sidebar-footer>
     </hlm-sidebar>
+    }
 
-    <main class="min-w-0 flex-1 px-4 py-3 md:py-2.5 md:pr-5 md:pl-1.5">
-        @if (sidebar.isMobile()) {
-        <button hlmSidebarTrigger type="button" variant="outline" class="mb-3 size-10"
-            srOnlyText="Toggle workspace navigation" [attr.aria-expanded]="sidebar.openMobile()"></button>
-        }
+    <main [class.with-bottom-nav]="sidebar.isMobile()" class="min-w-0 flex-1 px-4 py-3 md:py-2.5 md:pr-5 md:pl-1.5">
         <router-outlet />
     </main>
 </hlm-sidebar-wrapper>
+
+<ng-template #options>
+    <hlm-dropdown-menu sideOffset="2" class="w-56">
+        <hlm-dropdown-menu-group>
+            <button hlmDropdownMenuItem>
+                <ng-icon name="lucideUserRound" />
+                <span class="capitalize">my profile</span>
+            </button>
+            <button hlmDropdownMenuItem>
+                <ng-icon name="lucideSettings2" />
+                <span class="capitalize">help & support</span>
+            </button>
+
+            <hlm-dropdown-menu-separator />
+            <button hlmDropdownMenuItem>
+                <ng-icon name="lucideLogOut" />
+                <span class="capitalize">sign out</span>
+            </button>
+        </hlm-dropdown-menu-group>
+    </hlm-dropdown-menu>
+</ng-template>

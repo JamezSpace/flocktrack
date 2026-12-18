@@ -1,0 +1,8 @@
+:host {
+  --nav-height: 5.25rem;
+  --nav-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+main.with-bottom-nav {
+  padding-bottom: calc(var(--nav-height) + var(--nav-bottom) + 1rem);
+}
