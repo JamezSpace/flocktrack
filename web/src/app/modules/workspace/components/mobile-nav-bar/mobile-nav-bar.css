@@ -1,0 +1,45 @@
+nav {
+  position: fixed;
+  z-index: 40;
+  inset-inline: 0;
+  width: 95%;
+  margin-inline: auto;
+  bottom: var(--nav-bottom);
+  padding: 2px 8px;
+  background: var(--surface);
+  box-shadow: rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px;
+}
+
+a {
+  width: 100%;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  justify-content: center;
+  color: var(--muted-foreground);
+  font-size: clamp(var(--text-2xs), 3vw, var(--text-xs));
+  line-height: var(--text-xs--line-height);
+}
+
+a.check-in {
+  color: var(--foreground);
+}
+
+a.active,
+a:hover {
+  color: var(--primary);
+}
+
+a:hover {
+  background-color: var(--surface-hover);
+  
+  &:first-of-type {
+    border-radius: 32px 0 0 32px;
+  }
+
+  &:last-of-type {
+    border-radius: 0 32px 32px 0;
+  }
+}

@@ -1,3 +1,4 @@
+import { MobileBottomNavComponent } from '../../components/mobile-nav-bar/mobile-nav-bar';
 import { workspaceIcons, workspaceNavigation } from '../../workspace-navigation';
 import { Component, inject } from '@angular/core';
 import { RouterModule } from '@angular/router';

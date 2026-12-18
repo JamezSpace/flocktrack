@@ -1,0 +1,22 @@
+<nav aria-label="Workspace" class="flex items-center gap-2 justify-between rounded-full ">
+  @for (item of items; track item.route) {
+    <a
+      [routerLink]="item.route"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="item.match"
+      ariaCurrentWhenActive="location">
+      <ng-icon [name]="item.icon" size="1.1rem" aria-hidden="true" />
+      {{ item.label }}
+    </a>
+    @if (item.label === 'Attendance') {
+      <a class="check-in" [routerLink]="item.route" fragment="check-in">
+        <span
+          class="grid p-1.5 place-items-center rounded-full bg-primary text-primary-foreground"
+        >
+          <ng-icon name="lucideUserRoundCheck" size="1.1rem" aria-hidden="true" />
+        </span>
+        Check-in
+      </a>
+    }
+  }
+</nav>
