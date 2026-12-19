@@ -1,0 +1,104 @@
+<header class="border-b bg-card">
+  <div class="frame flex items-center gap-2 py-3 sm:gap-4">
+    <a
+      routerLink="/workspace/attendance"
+      aria-label="Back to attendance"
+      class="-ml-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted"
+    >
+      <ng-icon name="lucideArrowLeft" size="1.45rem" aria-hidden="true" />
+    </a>
+    <h1 class="font-display text-2xl font-semibold tracking-tight whitespace-nowrap sm:text-3xl">
+      Check-in
+    </h1>
+    <p class="ml-auto flex items-center gap-2 text-sm font-medium sm:text-lg">
+      <span class="size-3 shrink-0 rounded-full bg-(--success)" aria-hidden="true"></span>
+      {{ service().name }}
+    </p>
+  </div>
+</header>
+<main class="frame">
+  <div class="sticky top-0 z-10 bg-background py-4 sm:py-6">
+    <div
+      class="flex items-center gap-3 rounded-lg border border-input pl-4 pr-1 text-muted-foreground focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
+    >
+      <ng-icon name="lucideSearch" size="1.4rem" aria-hidden="true" />
+      <input
+        #search
+        type="text"
+        aria-label="Search member by name or ID"
+        placeholder="Search member by name..."
+        autocomplete="off"
+        spellcheck="false"
+        enterkeyhint="search"
+        class="h-12 min-w-0 flex-1 bg-transparent text-lg font-medium text-foreground outline-none placeholder:text-muted-foreground sm:h-14 sm:text-xl"
+        (input)="updateSearch(search.value)"
+        (keydown.escape)="clearSearch()"
+      />
+      @if (query()) {
+        <button
+          type="button"
+          class="grid size-11 cursor-pointer place-items-center"
+          aria-label="Clear search"
+          (click)="clearSearch()"
+        >
+          <ng-icon name="lucideX" size="1.3rem" aria-hidden="true" />
+        </button>
+      }
+    </div>
+  </div>
+
+  <div role="status" aria-atomic="true">
+    @if (confirmation()) {
+      <p
+        class="flex items-center justify-center gap-2 rounded-lg bg-(--success-soft) p-4 text-lg font-semibold text-(--success)"
+      >
+        <span class="tick"><ng-icon name="lucideCheck" aria-hidden="true" /></span>
+        {{ confirmation() }}
+      </p>
+    } @else if (!matches().length) {
+      <p
+        class="flex flex-col items-center gap-5 pt-[19dvh] text-center text-lg text-muted-foreground"
+      >
+        <ng-icon name="lucideSearch" size="2.75rem" aria-hidden="true" />
+        {{ query().trim() ? 'No matching active members.' : 'Search for a member to check in.' }}
+      </p>
+    }
+  </div>
+
+  @if (matches().length) {
+    <ul aria-label="Matching members" class="divide-y rounded-xl border bg-card">
+      @for (member of matches(); track member.id) {
+        <li class="flex items-center gap-3 px-3 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+          <span
+            aria-hidden="true"
+            class="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-lg font-semibold sm:size-14 sm:text-xl"
+            >{{ initials(member.name) }}</span
+          >
+          <div class="min-w-0 flex-1">
+            <p class="font-display text-lg font-semibold leading-tight wrap-anywhere sm:text-xl">
+              {{ member.name }}
+            </p>
+            <p class="text-muted-foreground sm:text-lg">{{ member.classification }}</p>
+          </div>
+          @if (checkedIds().has(member.id)) {
+            <span
+              class="flex shrink-0 items-center gap-1.5 font-semibold text-(--success) sm:text-lg"
+            >
+              <span class="tick"><ng-icon name="lucideCheck" aria-hidden="true" /></span>Checked in
+            </span>
+          } @else {
+            <button
+              hlmBtn
+              type="button"
+              class="h-11 min-w-22 cursor-pointer rounded-md text-base sm:min-w-32 sm:text-lg"
+              [attr.aria-label]="'Check in ' + member.name"
+              (click)="checkIn(member)"
+            >
+              Check in
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</main>
