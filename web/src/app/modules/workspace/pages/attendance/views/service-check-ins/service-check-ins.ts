@@ -75,6 +75,7 @@ export class ServiceCheckIns {
     { value: 'all', label: 'All classifications' },
     { value: 'Member', label: 'Member' },
     { value: 'Worker', label: 'Worker' },
+    { value: 'Leader', label: 'Leader' },
   ];
   protected readonly sortOrderOptions = [
     { value: 'newest', label: 'Newest first' },
