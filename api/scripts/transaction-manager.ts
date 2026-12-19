@@ -1,34 +1,44 @@
-import { type PoolClient } from "pg";
-import { createDatabasePool } from "./postgres-client.ts";
+import type { Pool, PoolClient } from "pg";
 
-const pool = createDatabasePool();
+const createTransactionManager = (pool: Pool) => {
+    const withTransaction = async <T>(
+        callback: (client: PoolClient) => Promise<T>
+    ): Promise<T> => {
+        const client = await pool.connect();
+        let destroyClient = false;
 
-const withTransaction = async <T>(
-    callback: (client: PoolClient) => Promise<T>
-): Promise<T> => {
-    const client = await pool.connect();
-
-    try {
-        await client.query("BEGIN");
-
-        const result = await callback(client);
-
-        await client.query("COMMIT");
-
-        return result;
-    } catch (error) {
         try {
-            await client.query("ROLLBACK");
-        } catch (rollbackError) {
-            console.error("Transaction rollback failed:", rollbackError);
-        }
+            await client.query("BEGIN");
 
-        throw error;
-    } finally {
-        client.release();
-    }
+            const result = await callback(client);
+
+            await client.query("COMMIT");
+
+            return result;
+        } catch (error) {
+            try {
+                await client.query("ROLLBACK");
+            } catch (rollbackError) {
+                destroyClient = true;
+
+                console.error(
+                    "Transaction rollback failed:",
+                    rollbackError
+                );
+            }
+
+            throw error;
+        } finally {
+            client.release(destroyClient);
+        }
+    };
+
+    return { withTransaction };
 };
 
-const closeTransactionPool = () => pool.end();
+type TransactionManager = ReturnType<
+    typeof createTransactionManager
+>;
 
-export { withTransaction, closeTransactionPool };
+export { createTransactionManager };
+export type { TransactionManager };

@@ -1,7 +1,8 @@
+import path from "node:path";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
-import { closeTransactionPool, withTransaction } from "./transaction-manager.ts";
+import { createDatabasePool } from "./postgres-client.ts";
+import { createTransactionManager, type TransactionManager } from "./transaction-manager.ts";
 
 const migrationFilesPath = path.join(import.meta.dirname, "../db/migrations");
 
@@ -25,10 +26,10 @@ const loadMigrationFiles = async () => {
     return migrations;
 };
 
-const runMigrations = async () => {
+const runMigrations = async (transactionManager: TransactionManager) => {
     const migrations = await loadMigrationFiles();
 
-    return withTransaction(async client => {
+    return transactionManager.withTransaction(async client => {
         // PostgreSQL releases this lock automatically on commit or rollback.
         const lock = await client.query(
             "SELECT pg_try_advisory_xact_lock(hashtext('flocktrack:migrations')) AS acquired"
@@ -71,18 +72,21 @@ const runMigrations = async () => {
 };
 
 if (import.meta.main) {
+    const pool = createDatabasePool();
+
     try {
         if (!process.env.DB_CONN_STRING && !process.env.DB_NAME && !process.env.PGDATABASE) {
             throw new Error("Set DB_CONN_STRING, DB_NAME or PGDATABASE before migrating.");
         }
 
-        const count = await runMigrations();
+        const transactionManager = createTransactionManager(pool);
+        const count = await runMigrations(transactionManager);
         console.log(count ? `Applied ${count} migration(s).` : "Database is up to date.");
     } catch (error) {
         console.error("Migration failed:", error);
         process.exitCode = 1;
     } finally {
-        await closeTransactionPool();
+        await pool.end();
     }
 }
 
