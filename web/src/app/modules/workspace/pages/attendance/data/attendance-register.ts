@@ -1,7 +1,10 @@
-export type AttendanceClassification = 'Member' | 'Worker';
+import type { MemberClassification } from '../../people/models/people-member.model';
+
+export type AttendanceClassification = MemberClassification;
 
 export interface AttendanceCheckIn {
   readonly id: string;
+  readonly memberId?: string;
   readonly name: string;
   readonly initials: string;
   readonly classification: AttendanceClassification;
@@ -40,6 +43,7 @@ export const activeAttendanceService: AttendanceServiceRegister = {
   checkIns: [
     {
       id: 'oluwaseun-adeyemi',
+      memberId: 'FVCU-0842',
       name: 'Oluwaseun Adeyemi',
       initials: 'OA',
       classification: 'Member',
@@ -49,6 +53,7 @@ export const activeAttendanceService: AttendanceServiceRegister = {
     },
     {
       id: 'blessing-eze',
+      memberId: 'FVCU-0917',
       name: 'Blessing Eze',
       initials: 'BE',
       classification: 'Member',
@@ -58,6 +63,7 @@ export const activeAttendanceService: AttendanceServiceRegister = {
     },
     {
       id: 'john-olaniyan',
+      memberId: 'FVCU-0765',
       name: 'John Olaniyan',
       initials: 'JO',
       classification: 'Member',
@@ -67,6 +73,7 @@ export const activeAttendanceService: AttendanceServiceRegister = {
     },
     {
       id: 'aisha-ibrahim',
+      memberId: 'FVCU-1024',
       name: 'Aisha Ibrahim',
       initials: 'AI',
       classification: 'Worker',
@@ -76,6 +83,7 @@ export const activeAttendanceService: AttendanceServiceRegister = {
     },
     {
       id: 'daniel-tunde',
+      memberId: 'FVCU-0981',
       name: 'Daniel Tunde',
       initials: 'DT',
       classification: 'Member',
