@@ -23,7 +23,7 @@ describe('MobileBottomNavComponent', () => {
       'People',
       'Follow-up',
     ]);
-    expect(links[2].getAttribute('href')).toBe('/workspace/attendance#check-in');
+    expect(links[2].getAttribute('href')).toBe('/workspace/check-in');
     expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
     expect(links[1].classList.contains('active')).toBe(true);
 

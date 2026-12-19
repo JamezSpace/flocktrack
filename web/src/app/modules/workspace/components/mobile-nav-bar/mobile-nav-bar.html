@@ -9,7 +9,7 @@
       {{ item.label }}
     </a>
     @if (item.label === 'Attendance') {
-      <a class="check-in" [routerLink]="item.route" fragment="check-in">
+      <a class="check-in" routerLink="/workspace/check-in" routerLinkActive="active" ariaCurrentWhenActive="location">
         <span
           class="grid p-1.5 place-items-center rounded-full bg-primary text-primary-foreground"
         >

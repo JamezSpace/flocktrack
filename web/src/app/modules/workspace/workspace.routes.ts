@@ -3,6 +3,11 @@ import { Home } from "./pages/home/home";
 
 const workspaceRoutes: Routes = [
     {
+        path: 'check-in',
+        title: 'Check-in Members',
+        loadComponent: () => import('./pages/check-in/check-in').then(page => page.CheckIn)
+    },
+    {
         path: '',
         loadComponent: () => import('./layout/workspace-layout/workspace-layout').then(m => m.WorkspaceLayout),
         children: [
