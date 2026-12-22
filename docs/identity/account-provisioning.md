@@ -1,5 +1,7 @@
 # Account provisioning: locking, states and indexes
 
+[Identity documentation](README.md)
+
 ## Why `locked_by` and `locked_until` exist
 
 A provisioning operation may be picked up by more than one backend instance. Without coordination, both instances could try to create the same account.
@@ -24,7 +26,7 @@ These states describe the provisioning operation, not the user's account status.
 | `PENDING` | The request has been saved but execution has not started. |
 | `PROCESSING` | An executor has claimed the operation and is working on it. |
 | `RECOVERY_REQUIRED` | An error or uncertain outcome requires investigation or another attempt. |
-| `COMPLETED` | The Firebase account and PostgreSQL identity have been successfully provisioned. |
+| `COMPLETED` | The Firebase account and PostgreSQL identity have been successfully provisioned, and the initial invitation delivery record has been persisted. |
 | `COMPENSATED` | Partial changes have been safely reversed. |
 | `FAILED` | Automatic recovery has stopped; manual investigation is required. |
 
@@ -375,7 +377,6 @@ When it receives a `PoolClient` belonging to an active transaction, its queries 
 ```typescript
 await transactionManager.withTransaction(async (client) => {
     const repository = new ProvisioningRepository(client);
-
     // Repository queries participate in this transaction.
 });
 ```
@@ -384,23 +385,38 @@ This allows the same repository implementation to support both independent queri
 
 ### Why provisioning completion requires a transaction
 
-After the Firebase account has been created, the following PostgreSQL operations must succeed together:
+After the Firebase account has been created, the following PostgreSQL
+operations must succeed together:
 
 1. Create the user's identity.
 2. Assign the user's roles.
-3. Mark the provisioning operation as `COMPLETED`.
+3. Create the initial invitation delivery record with a `PENDING` status.
+4. Mark the provisioning operation as `COMPLETED`.
 
 If any of these operations fail, the others should be rolled back.
 
-For example, if the user's identity is created but the provisioning operation cannot be marked as completed, the database transaction should be rolled back.
+For example, if the user's identity is created but the invitation
+delivery record cannot be created, the database transaction should
+be rolled back.
 
-This also applies when `markCompleted()` returns `false` because the executor has lost ownership.
+This ensures that a newly provisioned pending account has a corresponding initial invitation delivery record. Reconciliation of an already active identity may not need a new invitation.
 
-The service must explicitly cause the transaction to roll back in that situation.
+This also applies when `markCompleted()` returns `false` because
+the executor has lost ownership.
+
+The service must explicitly cause the transaction to roll back
+in that situation.
 
 All participating repositories must use the same `PoolClient`.
 
-Firebase does not participate in this PostgreSQL transaction. Any Firebase changes that have already succeeded must be handled through reconciliation and recovery.
+Neither Firebase nor the email delivery provider participates
+in this PostgreSQL transaction.
+
+Any Firebase changes that have already succeeded must be handled
+through reconciliation and recovery.
+
+The invitation email itself must not be sent within this transaction.
+Only the intention to send the invitation is persisted.
 
 ## Important limitations
 
@@ -435,6 +451,7 @@ The recovery executor should determine whether:
 - The Firebase account exists and matches the intended account.
 - The PostgreSQL identity exists.
 - The provisioning operation has already been completed.
+- The initial invitation record exists when a pending identity needs one.
 
 Only after establishing the actual state should it decide whether to continue, retry or compensate.
 
@@ -470,35 +487,21 @@ The repository provides the mechanisms for:
 
 The application service is responsible for deciding when and how to use these mechanisms.
 
-## Implementation status
+## Provisioning service execution
 
-### Database and repository infrastructure
+The application service creates a durable operation with a predetermined Firebase UID, then attempts to claim it. The executor uses a 30-second lease, renewed approximately every 10 seconds. Before persistence it verifies ownership again inside the completion transaction.
 
-- [x] Provisioning operation table.
-- [x] Provisioning status enum.
-- [x] Lease consistency constraint.
-- [x] Recovery indexes.
-- [x] Provisioning domain model.
-- [x] Provisioning repository interface.
-- [x] Atomic operation claiming.
-- [x] Expired lease reclamation.
-- [x] Lease renewal.
-- [x] Ownership verification and fencing.
-- [x] Lease release during state transitions.
+Firebase lookup and creation are reconciled using the predetermined UID and normalized email. Existing PostgreSQL identities must match the intended UID, email, names, roles and eligible account status. A lookup failure is not treated as absence. If a completion acknowledgement is uncertain, the service checks the persisted operation and identity before deciding the outcome.
 
-### Remaining application implementation
+Transient failures schedule exponential backoff (starting at one second); permanent failures or exhausted attempts stop automatic retry. The configured maximum is five ordinary attempts. If an expired lease is reclaimed after the limit, the service may reconcile existing records but must not create missing accounts or identities; unresolved cases require manual investigation. Forward recovery is preferred; destructive automatic compensation is not implemented. `recoverNext()` claims and executes eligible operations, but no scheduler invokes it automatically yet. Recovery completion can leave an invitation awaiting delivery.
 
-- [ ] Provisioning service interface.
-- [ ] Provisioning service implementation.
-- [ ] Service-level lease management and renewal.
-- [ ] Handling lost ownership during execution.
-- [ ] Firebase idempotency and reconciliation.
-- [ ] Transactional identity creation and role assignment.
-- [ ] Safe compensation strategy.
-- [ ] Identity service integration.
-- [ ] Automatic background recovery.
-- [ ] Database integration tests.
-- [ ] Concurrency and failure recovery tests.
 
-The database-level leasing infrastructure has been implemented,
-but its correctness must still be verified through testing.
+## Where provisioning ends
+
+The initial invitation record is saved in the completion transaction, but the email is sent separately after commit. A delivery failure does not undo provisioning. See [Invitation delivery](invitation-delivery.md).
+
+A normal invitation requires an active actor with the invite permission and appropriate role-assignment authority. The first administrator is created through a trusted SYSTEM operation; see [Administrator bootstrap](administrator-bootstrap.md).
+
+## Recovery scheduling
+
+`recoverNext()` is implemented, but there is no automatic scheduler yet. Choose cron, a hosting-provider scheduled job or a worker during deployment. This is a production prerequisite. Until then operations may remain unfinished unless recovery is explicitly invoked. A durable acceptance response should carry the operation ID; verify that recorded retryable failures also return 202 rather than a misleading generic failure.
