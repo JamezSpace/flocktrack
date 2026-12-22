@@ -4,6 +4,7 @@ import postgres from "@fastify/postgres";
 import { createTransactionManager, type TransactionManager } from "./scripts/transaction-manager.ts";
 import { env } from "./config/env.config.ts";
 import firebasePlugin from "./plugins/firebase.plugin.ts";
+import emailPlugin from "./plugins/email.plugin.ts";
 import authPlugin from "./plugins/auth.plugin.ts";
 
 declare module "fastify" {
@@ -23,6 +24,7 @@ const buildApp = () => {
     });
     app.register(firebasePlugin);
     app.register(authPlugin);
+    app.register(emailPlugin);
 
     app.after((error) => {
         if (error) throw error;
@@ -39,7 +41,7 @@ const buildApp = () => {
         });
     });
 
-    app.register(identityModule);
+    app.register(identityModule, { prefix: "/api" });
 
     app.get("/health", async () => {
         return {

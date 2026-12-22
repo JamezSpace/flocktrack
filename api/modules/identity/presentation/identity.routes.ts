@@ -1,18 +1,24 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { I_IdentityService } from "../application/identity.service.interface.ts";
+import type { I_IdentityService } from "../application/services/abstraction/identity.service.interface.ts";
 import {
+    identityResponseSchema,
     inviteUserSchema,
     invitationStatusParamsSchema,
+    emailInvitationParamSchema,
+    type EmailInvitationParam,
     type InvitationStatusParams,
     type InviteUserInput
 } from "../application/model/identity.service.model.ts";
+import { IdentityAccessDenied } from "../application/errors/identity.errors.ts";
 import { mapIdentityError } from "./identity.error-mapper.ts";
+import type { IdentityUser } from "../domain/abstraction/identity.domain.model.ts";
 
 type IdentityRoutes = FastifyPluginAsync<{ service: I_IdentityService }>;
 
-const invitationStatusRoutes: IdentityRoutes = async (route, { service }) => {
+const identityRoutes: IdentityRoutes = async (route, { service: identityService }) => {
+    route.addHook("onRequest", route.authenticate);
+
     route.get<{ Params: InvitationStatusParams }>("/invitations/:operationId", {
-        onRequest: route.authenticate,
         schema: { params: invitationStatusParamsSchema }
     }, async (request, reply) => {
         reply.header("Cache-Control", "no-store");
@@ -21,18 +27,45 @@ const invitationStatusRoutes: IdentityRoutes = async (route, { service }) => {
         }
 
         try {
-            const result = await service.getInvitationStatus(request.params.operationId, request.principal.uid);
+            const result = await identityService.getInvitationStatus(request.params.operationId, request.principal.uid);
+            
             return { ...result, status: result.status.toUpperCase() };
         } catch (error) {
             return mapIdentityError(error, request, reply);
         }
     });
-};
 
-const identityRoutes: IdentityRoutes = async (
-    route, { service: identityService }
-) => {
-    route.addHook("onRequest", route.authenticate);
+    route.post<{ Params: EmailInvitationParam }>("/users/:userId/invitations/resend", {
+        schema: { params: emailInvitationParamSchema }
+    }, async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        if (!request.principal) return reply.code(401).send({ code: "UNAUTHENTICATED" });
+
+        try {
+            const admin = await identityService.resolveIdentity(request.principal.uid);
+            const invitation = await identityService.resendInvitation(request.params.userId, admin.id);
+            const { id, userId, status, createdAt, sentAt } = invitation;
+            return reply.code(201).send({ invitationId: id, userId, status, createdAt, sentAt });
+        } catch (error) {
+            return mapIdentityError(error, request, reply);
+        }
+    });
+
+    route.post("/activate", async (request, reply) => {
+        reply.header("Cache-Control", "no-store");
+        const principal = request.principal;
+        if (!principal) return reply.code(401).send({ code: "UNAUTHENTICATED" });
+
+        try {
+            if (!principal.email_verified || !principal.email)
+                throw new IdentityAccessDenied("A verified email is required for activation.");
+
+            const user = await identityService.activateUser(principal.uid, principal.email);
+            return { id: user.id, status: user.status };
+        } catch (error) {
+            return mapIdentityError(error, request, reply);
+        }
+    });
 
     route.post<{ Body: InviteUserInput }>("/invitations", {
         schema: { body: inviteUserSchema }
@@ -48,7 +81,7 @@ const identityRoutes: IdentityRoutes = async (
             const result = await identityService.inviteUser(request.body, inviter.id);
 
             if ("operationId" in result) {
-                reply.header("Location", `/api/identity/invitations/${result.operationId}`);
+                reply.header("Location", `${route.prefix}/invitations/${result.operationId}`);
                 return reply.code(202).send({
                     status: "ACCEPTED",
                     operationId: result.operationId
@@ -71,7 +104,9 @@ const identityRoutes: IdentityRoutes = async (
         }
     });
 
-    route.get("/me", async (request, reply) => {
+    route.get<{ Reply: { 200: IdentityUser; 401: { code: string } } }>("/me", {
+        schema: { response: { 200: identityResponseSchema } }
+    }, async (request, reply) => {
         reply.header("Cache-Control", "no-store");
 
         if (!request.principal) {
@@ -79,10 +114,7 @@ const identityRoutes: IdentityRoutes = async (
         }
 
         try {
-            const user = await identityService.resolveIdentity(request.principal.uid);
-
-            // The schema does not yet map roles to capabilities.
-            return { ...user, capabilities: [] };
+            return await identityService.resolveIdentity(request.principal.uid);
         } catch (error) {
             return mapIdentityError(error, request, reply);
         }
@@ -90,4 +122,3 @@ const identityRoutes: IdentityRoutes = async (
 };
 
 export default identityRoutes;
-export { invitationStatusRoutes };

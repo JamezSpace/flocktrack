@@ -1,8 +1,6 @@
-import type {
-    CreateProvisioningInput,
-    ProvisioningLease,
-    ProvisioningOperation
-} from "../domain/provisioning.domain.model.ts";
+import type { 
+    CreateProvisioningInput, ProvisioningOperation, ProvisioningLease
+} from "../../domain/abstraction/provisioning.domain.model.ts";
 
 interface I_ProvisioningRepository {
     create(input: CreateProvisioningInput): Promise<ProvisioningOperation>;

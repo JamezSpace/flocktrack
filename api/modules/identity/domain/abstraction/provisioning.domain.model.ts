@@ -1,5 +1,7 @@
-import type { RoleCodeType } from "./identity.enum.ts";
-import type { ProvisioningStatusType } from "./provisioning.enum.ts";
+import type { RoleCodeType } from "../enum/identity.enum.ts";
+import type { ProvisioningStatusType } from "../enum/provisioning.enum.ts";
+import type { Initiator } from "./initiator.domain.model.ts";
+
 
 interface ProvisioningPayload {
     firstName: string;
@@ -7,12 +9,11 @@ interface ProvisioningPayload {
     roles: RoleCodeType[];
 }
 
-interface ProvisioningOperation {
+type ProvisioningOperation = Initiator & {
     id: string;
     firebaseUid: string;
     email: string;
     payload: ProvisioningPayload;
-    initiatedBy: string;
 
     status: ProvisioningStatusType;
     attemptCount: number;
@@ -25,14 +26,13 @@ interface ProvisioningOperation {
     createdAt: Date;
     updatedAt: Date;
     completedAt: Date | null;
-}
+};
 
-interface CreateProvisioningInput {
+type CreateProvisioningInput = Initiator & {
     firebaseUid: string;
     email: string;
     payload: ProvisioningPayload;
-    initiatedBy: string;
-}
+};
 
 interface ProvisioningLease {
     operationId: string;

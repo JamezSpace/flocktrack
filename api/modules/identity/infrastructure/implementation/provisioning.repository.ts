@@ -1,10 +1,6 @@
 import type { Pool, PoolClient } from "pg";
-import type {
-    CreateProvisioningInput,
-    ProvisioningLease,
-    ProvisioningOperation
-} from "../domain/provisioning.domain.model.ts";
-import type { I_ProvisioningRepository } from "./provisioning.repository.interface.ts";
+import type { I_ProvisioningRepository } from "../abstraction/provisioning.repository.interface.ts";
+import type { CreateProvisioningInput, ProvisioningOperation, ProvisioningLease } from "../../domain/abstraction/provisioning.domain.model.ts";
 
 class ProvisioningRepository implements I_ProvisioningRepository {
     private readonly db: Pool | PoolClient;
@@ -18,6 +14,7 @@ class ProvisioningRepository implements I_ProvisioningRepository {
         firebase_uid AS "firebaseUid",
         email,
         payload,
+        initiator_type AS "initiatorType",
         initiated_by AS "initiatedBy",
         lower(status::text) AS status,
         attempt_count AS "attemptCount",
@@ -62,15 +59,17 @@ class ProvisioningRepository implements I_ProvisioningRepository {
                 firebase_uid,
                 email,
                 payload,
+                initiator_type,
                 initiated_by
             )
-            VALUES ($1, $2, $3, $4)
+            VALUES ($1, $2, $3, $4, $5)
             RETURNING ${this.columns}
             `,
             [
                 input.firebaseUid,
                 input.email,
                 JSON.stringify(input.payload),
+                input.initiatorType,
                 input.initiatedBy
             ]
         );

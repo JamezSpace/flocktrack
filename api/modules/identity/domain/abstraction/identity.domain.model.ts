@@ -1,4 +1,5 @@
 import type { RoleCodeType, UserStatusType } from "./identity.enum.ts";
+import type { PermissionCodeType } from "./permission.enum.ts";
 
 interface Role {
     id: string;
@@ -14,6 +15,7 @@ interface IdentityUser {
     lastName: string;
     status: UserStatusType;
     roles: Role[];
+    permissions: PermissionCodeType[];
 }
 
 interface NewIdentityUser {

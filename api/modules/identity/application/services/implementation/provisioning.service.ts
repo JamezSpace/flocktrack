@@ -1,14 +1,24 @@
-import { InvitationNotFound, IdentityUnavailable, translateIdentityError } from "./errors/identity.errors.ts";
-import type { IdentityUser } from "../domain/identity.domain.model.ts";
+import { InitiatorType, type Initiator } from "../../../domain/abstraction/initiator.domain.model.ts";
+import {
+    AttemptsExhausted,
+    LeaseLost,
+    IdentityConflict,
+    errorCode,
+    permanentFailureCode
+} from "../../errors/provisioning.errors.ts";
+import { InvitationNotFound, translateIdentityError } from "../../errors/identity.errors.ts";
 import { randomUUID } from "node:crypto";
-import { ProvisioningStatus } from "../domain/provisioning.enum.ts";
+import { ProvisioningStatus } from "../../../domain/enum/provisioning.enum.ts";
 import type { Auth } from "firebase-admin/auth";
-import { UserStatus } from "../domain/identity.enum.ts";
-import type { ProvisioningLease, ProvisioningOperation } from "../domain/provisioning.domain.model.ts";
-import type { I_IdentityRepository } from "../infrastructure/identity.repository.interface.ts";
-import type { I_ProvisioningRepository } from "../infrastructure/provisioning.repository.interface.ts";
-import type { InviteUserInput } from "./model/identity.service.model.ts";
-import type { I_ProvisioningService } from "./provisioning.service.interface.ts";
+import { UserStatus } from "../../../domain/enum/identity.enum.ts";
+import type { I_IdentityRepository } from "../../../infrastructure/abstraction/identity.repository.interface.ts";
+import type { I_ProvisioningRepository } from "../../../infrastructure/abstraction/provisioning.repository.interface.ts";
+import type { InviteUserInput } from "../../model/identity.service.model.ts";
+import type { I_InvitationRepository } from "../../../infrastructure/abstraction/invitation.repository.interface.ts";
+import { InvitationStatus } from "../../../domain/enum/invitation.enum.ts";
+import type { I_ProvisioningService, ProvisionedIdentity } from "../abstraction/provisioning.service.interface.ts";
+import type { IdentityUser } from "../../../domain/abstraction/identity.domain.model.ts";
+import type { ProvisioningOperation, ProvisioningLease } from "../../../domain/abstraction/provisioning.domain.model.ts";
 
 type ProvisioningAuth = Pick<Auth, "getUser" | "createUser">;
 
@@ -17,6 +27,7 @@ interface ProvisioningDependencies {
     auth: ProvisioningAuth;
     withTransaction<T>(callback: (repositories: {
         identities: I_IdentityRepository;
+        invitations: I_InvitationRepository;
         operations: I_ProvisioningRepository;
     }) => Promise<T>): Promise<T>;
 }
@@ -24,21 +35,10 @@ interface ProvisioningDependencies {
 const leaseDurationMs = 30_000;
 const maxAttempts = 5;
 
-class AttemptsExhausted extends Error {}
-class LeaseLost extends IdentityUnavailable {}
-class IdentityConflict extends Error {}
-
-const errorCode = (error: unknown) =>
-    error && typeof error === "object" && "code" in error ? error.code : undefined;
-
 class ProvisioningService implements I_ProvisioningService {
     private readonly executorId = randomUUID();
 
-    private readonly dependencies: ProvisioningDependencies;
-
-    constructor(dependencies: ProvisioningDependencies) {
-        this.dependencies = dependencies;
-    }
+    constructor(private readonly dependencies: ProvisioningDependencies) { }
 
     async getInvitationStatus(operationId: string) {
         const operation = await this.dependencies.operations.findById(operationId).catch(translateIdentityError);
@@ -48,7 +48,7 @@ class ProvisioningService implements I_ProvisioningService {
         return { operationId, status, createdAt, updatedAt, completedAt };
     }
 
-    async provisionUser(input: InviteUserInput, initiatedBy: string) {
+    async provisionUser(input: InviteUserInput, initiator: Initiator) {
         const { operations } = this.dependencies;
         const { email, firstName, lastName, roles } = input;
 
@@ -56,7 +56,7 @@ class ProvisioningService implements I_ProvisioningService {
             firebaseUid: randomUUID(),
             email: email.trim().toLowerCase(),
             payload: { firstName, lastName, roles },
-            initiatedBy
+            ...initiator
         }).catch(translateIdentityError);
 
         const claimed = await operations.claim(operation.id, this.executorId, leaseDurationMs)
@@ -66,7 +66,7 @@ class ProvisioningService implements I_ProvisioningService {
         return this.executeOperation(claimed).catch(translateIdentityError);
     }
 
-    private async executeOperation(operation: ProvisioningOperation) {
+    private async executeOperation(operation: ProvisioningOperation): Promise<ProvisionedIdentity> {
         const lease: ProvisioningLease = {
             operationId: operation.id,
             lockedBy: this.executorId,
@@ -90,13 +90,21 @@ class ProvisioningService implements I_ProvisioningService {
                 const { operations, withTransaction } = this.dependencies;
                 const current = await operations.findById(operation.id);
                 if (current?.status === ProvisioningStatus.COMPLETED) {
-                    const saved = await withTransaction(({ identities }) =>
-                        identities.findByFirebaseUid(operation.firebaseUid)
-                    );
-                    if (saved) {
-                        this.validateIdentity(saved, operation);
-                        return saved;
-                    }
+                    return withTransaction(async ({ identities, invitations }) => {
+                        const user = await identities.findByFirebaseUid(operation.firebaseUid);
+                        if (!user) throw new IdentityConflict("Completed operation has no identity.");
+                        this.validateIdentity(user, operation);
+
+                        const history = await invitations.findByUserId(user.id);
+                        const initial = history.length === 1 ? history[0] : undefined;
+                        const invitationId = user.status === UserStatus.PENDING &&
+                            initial?.initiatorType === operation.initiatorType &&
+                            initial.initiatedBy === operation.initiatedBy &&
+                            initial.status === InvitationStatus.PENDING && initial.attemptCount === 0
+                            ? initial.id : null;
+
+                        return { user, invitationId };
+                    });
                 }
                 throw new LeaseLost("Provisioning operation is no longer owned.", { cause: error });
             }
@@ -175,16 +183,17 @@ class ProvisioningService implements I_ProvisioningService {
     private validateIdentity(user: IdentityUser, operation: ProvisioningOperation) {
         const { payload, email, firebaseUid } = operation;
         const codes = new Set(user.roles.map(role => role.code));
+
         if (user.firebaseUid !== firebaseUid || user.email.toLowerCase() !== email ||
             user.firstName !== payload.firstName || user.lastName !== payload.lastName ||
-            codes.size !== payload.roles.length || !payload.roles.every(code => codes.has(code)) ||
+            codes.size !== payload.roles.length || !payload.roles.every((code) => codes.has(code)) ||
             (user.status !== UserStatus.PENDING && user.status !== UserStatus.ACTIVE)) {
             throw new IdentityConflict("Stored identity does not match provisioning operation.");
         }
     }
 
     private completeProvisioning(operation: ProvisioningOperation, lease: ProvisioningLease) {
-        return this.dependencies.withTransaction(async ({ identities, operations }) => {
+        return this.dependencies.withTransaction(async ({ identities, operations, invitations }) => {
             if (!await operations.renewLease(lease, leaseDurationMs))
                 throw new LeaseLost("Provisioning lease expired before persistence.");
 
@@ -199,28 +208,32 @@ class ProvisioningService implements I_ProvisioningService {
                 ...payload, firebaseUid, email
             }, initiatedBy);
 
+            let invitationId: string | null = null;
+            if (user.status === UserStatus.PENDING) {
+                const history = existing ? await invitations.findByUserId(user.id) : [];
+                if (!history.length) {
+                    const initiator: Initiator = operation.initiatorType === InitiatorType.SYSTEM
+                        ? { initiatorType: InitiatorType.SYSTEM, initiatedBy: null }
+                        : { initiatorType: InitiatorType.USER, initiatedBy: operation.initiatedBy };
+
+                    const invitation = await invitations.create({ userId: user.id, ...initiator });
+                    invitationId = invitation.id;
+                }
+            }
+
             if (!await operations.markCompleted(lease))
                 throw new LeaseLost("Provisioning lease expired before completion.");
 
-            return user;
+            return { user, invitationId };
         });
     }
 
     private async handleFailure(lease: ProvisioningLease, error: unknown) {
         const { operations } = this.dependencies;
-        const code = errorCode(error);
+        const permanent = permanentFailureCode(error);
+        const reason = permanent ?? "PROVISIONING_ERROR";
 
-        // persist only known codes. Provider messages may include personal data.
-        const permanent = ["auth/email-already-exists", "auth/uid-already-exists",
-            "auth/invalid-email", "auth/invalid-uid", "23505", "23503", "23514"];
-        if (error instanceof AttemptsExhausted)
-            return operations.markFailed(lease, "ATTEMPTS_EXHAUSTED");
-
-        const conflict = error instanceof IdentityConflict;
-        const manual = conflict || (typeof code === "string" && permanent.includes(code));
-        const reason = conflict ? "IDENTITY_MISMATCH" : manual ? String(code) : "PROVISIONING_ERROR";
-
-        if (manual || lease.attemptCount >= maxAttempts)
+        if (permanent || lease.attemptCount >= maxAttempts)
             return operations.markFailed(lease, reason);
 
         const delayMs = 1000 * 2 ** (lease.attemptCount - 1);
@@ -232,7 +245,10 @@ class ProvisioningService implements I_ProvisioningService {
         const operation = await this.dependencies.operations.claimNext(this.executorId, leaseDurationMs)
             .catch(translateIdentityError);
 
-        return operation ? this.executeOperation(operation).catch(translateIdentityError) : null;
+        if (!operation) return null;
+
+        const { user } = await this.executeOperation(operation).catch(translateIdentityError);
+        return user;
     }
 }
 

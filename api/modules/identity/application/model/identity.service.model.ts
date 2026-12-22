@@ -1,5 +1,21 @@
 import Type, { type Static } from "typebox";
-import { RoleCode } from "../../domain/identity.enum.ts";
+import { RoleCode, UserStatus } from "../../domain/enum/identity.enum.ts";
+import { PermissionCode } from "../../domain/enum/permission.enum.ts";
+
+const identityResponseSchema = Type.Object({
+    id: Type.String({ format: "uuid" }),
+    firebaseUid: Type.String(),
+    email: Type.String({ format: "email" }),
+    firstName: Type.String(),
+    lastName: Type.String(),
+    status: Type.Enum(UserStatus),
+    roles: Type.Array(Type.Object({
+        id: Type.String({ format: "uuid" }),
+        code: Type.Enum(RoleCode),
+        name: Type.String()
+    })),
+    permissions: Type.Array(Type.Enum(PermissionCode), { uniqueItems: true })
+}, { additionalProperties: false });
 
 const inviteUserSchema = Type.Object({
     email: Type.String({
@@ -26,8 +42,13 @@ const invitationStatusParamsSchema = Type.Object({
     operationId: Type.String({ format: "uuid" })
 });
 
+const emailInvitationParamSchema = Type.Object({
+    userId: Type.String({ format: "uuid" })
+});
+
+type EmailInvitationParam = Static<typeof emailInvitationParamSchema>;
 type InvitationStatusParams = Static<typeof invitationStatusParamsSchema>;
 type InviteUserInput = Static<typeof inviteUserSchema>;
 
-export { inviteUserSchema, invitationStatusParamsSchema };
-export type { InviteUserInput, InvitationStatusParams };
+export { identityResponseSchema, inviteUserSchema, invitationStatusParamsSchema, emailInvitationParamSchema };
+export type { InviteUserInput, InvitationStatusParams, EmailInvitationParam };

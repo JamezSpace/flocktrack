@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
-import type { IdentityUser, NewIdentityUser } from "../domain/identity.domain.model.ts";
-import type { I_IdentityRepository } from "./identity.repository.interface.ts";
+import type { I_IdentityRepository } from "../abstraction/identity.repository.interface.ts";
+import type { NewIdentityUser, IdentityUser } from "../../domain/abstraction/identity.domain.model.ts";
 
 class IdentityRepository implements I_IdentityRepository {
     private readonly pool: Pool | PoolClient;
@@ -9,7 +9,7 @@ class IdentityRepository implements I_IdentityRepository {
         this.pool = pool;
     }
 
-    async createPendingUser(user: NewIdentityUser, invitedBy: string) {
+    async createPendingUser(user: NewIdentityUser, invitedBy: string | null) {
         const codes = user.roles.map(code => code.toUpperCase());
         // One statement keeps the account and all role assignments atomic.
         const { rows } = await this.pool.query<IdentityUser>(`
@@ -26,18 +26,35 @@ class IdentityRepository implements I_IdentityRepository {
                 RETURNING role_id
             )
             SELECT i.id, i.firebase_uid AS "firebaseUid", i.email,
-                   i.first_name AS "firstName", i.last_name AS "lastName", lower(i.status) AS status,
+                   i.first_name AS "firstName", i.last_name AS "lastName", lower(i.status::text) AS status,
                    COALESCE((
                        SELECT jsonb_agg(jsonb_build_object(
                            'id', r.id, 'code', lower(r.code), 'name', r.name
                        ) ORDER BY r.code)
                        FROM requested r JOIN assigned a ON a.role_id = r.id
-                   ), '[]'::jsonb) AS roles
+                   ), '[]'::jsonb) AS roles,
+                   ARRAY(
+                       SELECT DISTINCT p.code
+                       FROM assigned a
+                       JOIN identity.role_permissions rp ON rp.role_id = a.role_id
+                       JOIN identity.permissions p ON p.id = rp.permission_id
+                       ORDER BY p.code
+                   ) AS permissions
             FROM invited i
         `, [user.firebaseUid, user.email, user.firstName, user.lastName, invitedBy, codes]);
 
         if (!rows[0]) throw new Error("Unknown or duplicate invitation roles.");
         return rows[0];
+    }
+
+    async activatePendingUser(firebaseUid: string, email: string): Promise<boolean> {
+        const { rowCount } = await this.pool.query(`
+            UPDATE identity.users
+            SET status = 'ACTIVE', activated_at = now(), updated_at = now()
+            WHERE firebase_uid = $1 AND lower(email) = lower($2) AND status = 'PENDING'
+        `, [firebaseUid, email]);
+
+        return rowCount === 1;
     }
 
     findById(id: string) {
@@ -51,13 +68,21 @@ class IdentityRepository implements I_IdentityRepository {
     private async findUser(column: "id" | "firebase_uid", value: string) {
         const { rows } = await this.pool.query<IdentityUser>(`
             SELECT u.id, u.firebase_uid AS "firebaseUid", u.email,
-                   u.first_name AS "firstName", u.last_name AS "lastName", lower(u.status) AS status,
+                   u.first_name AS "firstName", u.last_name AS "lastName", lower(u.status::text) AS status,
                    COALESCE(
                        jsonb_agg(jsonb_build_object(
                            'id', r.id, 'code', lower(r.code), 'name', r.name
                        ) ORDER BY r.code) FILTER (WHERE r.id IS NOT NULL),
                        '[]'::jsonb
-                   ) AS roles
+                   ) AS roles,
+                   ARRAY(
+                       SELECT DISTINCT p.code
+                       FROM identity.user_roles membership
+                       JOIN identity.role_permissions rp ON rp.role_id = membership.role_id
+                       JOIN identity.permissions p ON p.id = rp.permission_id
+                       WHERE membership.user_id = u.id
+                       ORDER BY p.code
+                   ) AS permissions
             FROM identity.users u
             LEFT JOIN identity.user_roles ur ON ur.user_id = u.id
             LEFT JOIN identity.roles r ON r.id = ur.role_id
