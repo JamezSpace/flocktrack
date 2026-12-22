@@ -4,13 +4,17 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "bootstrap-admin": "node --experimental-transform-types --env-file-if-exists=.env scripts/bootstrap-admin.ts",
     "migrate": "node --env-file-if-exists=.env scripts/migration-runner.ts",
-    "dev": "node --watch --env-file-if-exists=.env server.ts",
-    "start": "node --env-file-if-exists=.env server.ts"
+    "dev": "node --experimental-transform-types --watch --env-file-if-exists=.env server.ts",
+    "start": "node --experimental-transform-types --env-file-if-exists=.env server.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
