@@ -4,7 +4,7 @@ interface Identity {
      firstName: string;
      lastName: string;
      email: string;
-     capabilities: string[];
+     permissions: string[];
 }
 
 export type { Identity };
