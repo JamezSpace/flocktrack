@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Identity module manages application accounts, authentication, invitations, activation and authorization. It does not manage church attendees; that belongs to the People module.
+The Identity module manages application accounts, authentication, invitations, activation and authorization. It does not manage church attendees or their organizational appointments; those belong to the [People module](../people/README.md). Application roles describe operational access, not physical offices within the fellowship.
 
 ## Documentation
 
@@ -49,7 +49,7 @@ A successful provisioning response does not guarantee email delivery. A 202 resp
 
 ## Implementation and verification status
 
-Status as of 22 December 2026, based on reported implementation and observed terminal responses.
+Identity implementation status is recorded as of 22 December 2026. The People authorization extension was agreed and its migrations were reported successful locally on 24 December 2026; see [Authorization](authorization.md) and the [People module](../people/README.md) for its separate implementation status.
 
 ### Implemented
 
@@ -74,7 +74,7 @@ Status as of 22 December 2026, based on reported implementation and observed ter
 - [x] Authorization regression suites covering missing permissions, inactive accounts, nonexistent requesters and administrator assignment restrictions (reported).
 - [x] Live first-administrator provisioning, invitation receipt, password setup and email verification.
 - [x] Live activation: HTTP 200 and active account status.
-- [x] Live `/me`: HTTP 200, matching identity, ADMIN role and all three seeded permissions.
+- [x] Live `/me`: HTTP 200, matching identity, ADMIN role and all three original Identity permissions.
 - [ ] Normal administrator-initiated invitation and non-admin denial end-to-end.
 - [ ] Live resend and delivery failure scenarios.
 - [ ] Full concurrency and failure recovery integration tests.
@@ -89,6 +89,7 @@ Status as of 22 December 2026, based on reported implementation and observed ter
 - [ ] Operator recovery for failed bootstrap invitations.
 - [ ] Safe automated compensation, if required.
 - [ ] Frontend account activation and permission integration.
-- [ ] Broader role-assignment policy before delegating invitation authority.
+- [ ] Broader role-assignment policy before delegating invitation authority, including privileged People review permissions.
+- [ ] Synchronize the backend and frontend role/permission contracts with migration 010, then verify effective permissions and People authorization.
 
 Recovery scheduling may use server cron, hosting-provider scheduled jobs, dedicated workers or in-process polling. The service and repository remain independent of that choice. Implementation completion and a successful happy path do not establish production readiness.
