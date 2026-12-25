@@ -1,4 +1,4 @@
-import type { IdentityUser } from "./identity.domain.model.ts";
+import type { IdentityUser } from "./abstraction/identity.domain.model.ts";
 import { RoleCode, UserStatus, type RoleCodeType } from "./enum/identity.enum.ts";
 import type { PermissionCodeType } from "./enum/permission.enum.ts";
 

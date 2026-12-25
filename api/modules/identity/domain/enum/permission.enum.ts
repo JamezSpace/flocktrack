@@ -1,10 +1,28 @@
 const PermissionCode = {
+    // Identity
     INVITE_USERS: "identity.users.invite",
     READ_INVITATIONS: "identity.invitations.read",
-    RESEND_INVITATIONS: "identity.invitations.resend"
+    RESEND_INVITATIONS: "identity.invitations.resend",
+
+    // People — persons
+    REGISTER_PERSONS: "people.persons.register",
+    SEARCH_PERSONS: "people.persons.search",
+    READ_PERSONS: "people.persons.read",
+    UPDATE_PERSONS: "people.persons.update",
+
+    // People — profile changes
+    CREATE_PROFILE_CHANGE_REQUESTS: "people.profile_change_requests.create",
+    READ_PROFILE_CHANGE_REQUESTS: "people.profile_change_requests.read",
+    REVIEW_PROFILE_CHANGE_REQUESTS: "people.profile_change_requests.review",
+    READ_PROFILE_CHANGE_EVENTS: "people.profile_change_events.read",
+
+    // People — reference data
+    READ_PEOPLE_REFERENCE_DATA: "people.reference_data.read",
+    MANAGE_PEOPLE_REFERENCE_DATA: "people.reference_data.manage"
 } as const;
 
-type PermissionCodeType = typeof PermissionCode[keyof typeof PermissionCode];
+type PermissionCodeType =
+    typeof PermissionCode[keyof typeof PermissionCode];
 
 export { PermissionCode };
 export type { PermissionCodeType };

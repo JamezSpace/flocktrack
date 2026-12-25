@@ -1,5 +1,5 @@
-import type { RoleCodeType, UserStatusType } from "./identity.enum.ts";
-import type { PermissionCodeType } from "./permission.enum.ts";
+import type { RoleCodeType, UserStatusType } from "../enum/identity.enum.ts";
+import type { PermissionCodeType } from "../enum/permission.enum.ts";
 
 interface Role {
     id: string;

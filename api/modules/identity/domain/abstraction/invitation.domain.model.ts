@@ -1,5 +1,5 @@
-import type { Initiator } from "./abstraction/initiator.domain.model.ts";
-import type { InvitationStatusType } from "./invitation.enum.ts";
+import type { Initiator } from "./initiator.domain.model.ts";
+import type { InvitationStatusType } from "../enum/invitation.enum.ts";
 
 type Invitation = Initiator & {
     id: string;

@@ -11,7 +11,8 @@ const RoleCode = {
     ATTENDANCE_MANAGER: "attendance_manager",
     CHECK_IN_OPERATOR: "check_in_operator",
     UNIT_COORDINATOR: "unit_coordinator",
-    FOLLOW_UP_OFFICER: "follow_up_officer"
+    FOLLOW_UP_OFFICER: "follow_up_officer",
+    PROFILE_REVIEWER: "profile_reviewer"
 } as const;
 
 type UserStatusType = typeof UserStatus[keyof typeof UserStatus];

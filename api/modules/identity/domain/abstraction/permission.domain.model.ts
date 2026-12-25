@@ -1,4 +1,4 @@
-import type { PermissionCodeType } from "./permission.enum.ts";
+import type { PermissionCodeType } from "../enum/permission.enum.ts";
 
 interface Permission {
     id: string;
