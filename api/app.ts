@@ -1,4 +1,5 @@
 import identityModule from "./modules/identity/index.ts";
+import peopleModule from "./modules/people/index.ts";
 import Fastify from "fastify";
 import postgres from "@fastify/postgres";
 import { createTransactionManager, type TransactionManager } from "./scripts/transaction-manager.ts";
@@ -42,6 +43,7 @@ const buildApp = () => {
     });
 
     app.register(identityModule, { prefix: "/api" });
+    app.register(peopleModule, { prefix: "/api" });
 
     app.get("/health", async () => {
         return {
