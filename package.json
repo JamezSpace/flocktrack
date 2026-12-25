@@ -7,6 +7,7 @@
     "dev:web": "pnpm --filter web start",
     "build:web": "pnpm --filter web build",
     "test:web": "pnpm --filter web test",
+    "db:seed:people": "pnpm --filter api seed:people",
     "db:migrate": "pnpm --filter api migrate"
   }
 }

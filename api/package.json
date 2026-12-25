@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "bootstrap-admin": "node --experimental-transform-types --env-file-if-exists=.env scripts/bootstrap-admin.ts",
+    "seed:people": "node --env-file-if-exists=.env scripts/seed-people-development.ts",
     "migrate": "node --env-file-if-exists=.env scripts/migration-runner.ts",
     "dev": "node --experimental-transform-types --watch --env-file-if-exists=.env server.ts",
     "start": "node --experimental-transform-types --env-file-if-exists=.env server.ts"
