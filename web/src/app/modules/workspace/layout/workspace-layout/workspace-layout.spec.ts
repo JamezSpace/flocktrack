@@ -1,3 +1,8 @@
+import { environment } from '../../../../../environments/environment';
+import { AuthStateEnum } from '../../../../platform/identity/enums/authState.enum';
+import { AuthService } from '../../../../platform/identity/services/auth/auth.service';
+import { signal } from '@angular/core';
+import type { AuthState } from '../../../../platform/identity/models/authState.model';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -8,12 +13,83 @@ import { WorkspaceLayout } from './workspace-layout';
 
 describe('WorkspaceLayout', () => {
   stubLayoutApis();
+  const state = signal<AuthState>({ status: AuthStateEnum.UNAUTHENTICATED });
+  const signOut = vi.fn();
+  const bypassAuth = environment.bypassAuth;
+
+  afterEach(() => {
+    environment.bypassAuth = bypassAuth;
+    state.set({ status: AuthStateEnum.UNAUTHENTICATED });
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [WorkspaceLayout],
-      providers: [provideRouter([{ path: 'workspace', children: workspaceRoutes }])],
+      providers: [{ provide: AuthService, useValue: { state, signOut } }, provideRouter([{ path: 'workspace', children: workspaceRoutes }])],
     }).compileComponents();
+  });
+
+  it('replaces the preview account with the resolved identity', async () => {
+    environment.bypassAuth = true;
+    const fixture = TestBed.createComponent(WorkspaceLayout);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('james.samuel@example.com');
+
+    state.set({
+      status: AuthStateEnum.READY,
+      identity: {
+        id: '1', firebaseUid: 'uid', firstName: 'Ada', lastName: 'Bello',
+        email: 'ada@example.org', permissions: [],
+      },
+    });
+    await fixture.whenStable();
+    const footer = fixture.nativeElement.querySelector('hlm-sidebar-footer');
+    expect(footer.textContent).toContain('Ada Bello');
+    expect(footer.textContent).toContain('AB');
+    expect(footer.textContent).toContain('ada@example.org');
+    expect(footer.textContent).not.toContain('james.samuel@example.com');
+  });
+
+  it('collapses the desktop sidebar to icons and expands it again', async () => {
+    const fixture = TestBed.createComponent(WorkspaceLayout);
+    await fixture.whenStable();
+    const sidebar = fixture.nativeElement.querySelector('#workspace-sidebar');
+    const toggle = sidebar.querySelector('button[aria-controls="workspace-sidebar"]');
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(sidebar.dataset.collapsible).toBe('icon');
+    expect(toggle.getAttribute('aria-label')).toBe('Expand sidebar');
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(sidebar.dataset.state).toBe('expanded');
+    expect(toggle.getAttribute('aria-label')).toBe('Collapse sidebar');
+  });
+
+  it('requires confirmation before signing out', async () => {
+    environment.bypassAuth = true;
+    const fixture = TestBed.createComponent(WorkspaceLayout);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await fixture.whenStable();
+    const openConfirmation = async () => {
+      fixture.nativeElement.querySelector('hlm-sidebar-footer button').click();
+      await fixture.whenStable();
+      document.querySelector<HTMLButtonElement>('[data-slot="dropdown-menu-item"][data-variant="destructive"]')!.click();
+      await fixture.whenStable();
+      expect(document.querySelector('hlm-alert-dialog-content')?.textContent).toContain('Sign out of FlockTrack?');
+    };
+
+    await openConfirmation();
+    document.querySelector<HTMLButtonElement>('[hlmAlertDialogCancel]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('hlm-alert-dialog-content')).toBeNull());
+    expect(signOut).not.toHaveBeenCalled();
+
+    await openConfirmation();
+    document.querySelector<HTMLButtonElement>('[hlmAlertDialogAction]')!.click();
+    await fixture.whenStable();
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/auth/sign-in', { replaceUrl: true });
   });
 
   it('should create', async () => {

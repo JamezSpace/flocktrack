@@ -3,6 +3,7 @@
     <app-brand-panel />
   </a>
 
+  @if (initials()) {
   <button
     type="button"
     aria-label="Account menu"
@@ -11,7 +12,8 @@
     class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-muted"
   >
     <hlm-avatar>
-      <span hlmAvatarFallback class="bg-primary text-primary-foreground">RG</span>
+      <span hlmAvatarFallback class="bg-primary text-primary-foreground">{{ initials() }}</span>
     </hlm-avatar>
   </button>
+  }
 </header>

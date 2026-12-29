@@ -6,7 +6,7 @@ import { MobileHeader } from './mobile-header';
 @Component({
   imports: [MobileHeader],
   template: `
-    <app-mobile-header [accountMenu]="menu" />
+    <app-mobile-header [accountMenu]="menu" initials="AB" />
     <ng-template #menu><button role="menuitem">My profile</button></ng-template>
   `,
 })
@@ -20,6 +20,7 @@ describe('MobileHeader', () => {
     const header: HTMLElement = fixture.nativeElement.querySelector('header');
     expect(header.querySelector('a')?.getAttribute('href')).toBe('/workspace');
     const trigger = header.querySelector('button')!;
+    expect(trigger.textContent).toContain('AB');
     trigger.click();
     await fixture.whenStable();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');

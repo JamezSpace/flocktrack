@@ -12,5 +12,6 @@ import { BrandPanel } from '../../../shared/brand-panel/brand-panel';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MobileHeader {
+  readonly initials = input<string>();
   readonly accountMenu = input.required<TemplateRef<unknown>>();
 }

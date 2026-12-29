@@ -1,11 +1,23 @@
 <hlm-sidebar-wrapper [class]="sidebar.isMobile() ? 'flex flex-col' : 'flex gap-3.5'">
     @if (sidebar.isMobile()) {
-    <app-mobile-header [accountMenu]="options" />
+    <app-mobile-header [accountMenu]="options" [initials]="account()?.initials" />
     <app-mobile-nav-bar />
     } @else {
-    <hlm-sidebar>
-        <hlm-sidebar-header class="px-3.5 py-3">
+    <hlm-sidebar id="workspace-sidebar" collapsible="icon">
+        <button type="button" aria-controls="workspace-sidebar"
+            [attr.aria-expanded]="sidebar.open()"
+            [attr.aria-label]="sidebar.open() ? 'Collapse sidebar' : 'Expand sidebar'"
+            (click)="sidebar.toggleSidebar()"
+            class="absolute right-0 top-6 z-10 grid size-5 translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-sm hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+            <ng-icon name="lucideChevronLeft" aria-hidden="true" class="transition-transform duration-200"
+                [class.rotate-180]="!sidebar.open()" />
+        </button>
+        <hlm-sidebar-header class="px-3.5 py-3 group-data-[collapsible=icon]:px-2">
+            @if (sidebar.open()) {
             <app-brand-panel />
+            } @else {
+            <img src="/rcfui.svg" alt="FlockTrack" class="size-6" />
+            }
         </hlm-sidebar-header>
 
         <hlm-separator />
@@ -17,12 +29,12 @@
                     <ul hlmSidebarMenu>
                         @for (navItem of navItems; track navItem.route) {
                         <li hlmSidebarMenuItem class="mb-0.5">
-                            <a hlmSidebarMenuButton [routerLink]="navItem.route" routerLinkActive
+                            <a hlmSidebarMenuButton [attr.title]="navItem.label" [routerLink]="navItem.route" routerLinkActive
                                 #activeLink="routerLinkActive" [isActive]="activeLink.isActive"
                                 [routerLinkActiveOptions]="navItem.match"
                                 ariaCurrentWhenActive="location">
                                 <ng-icon [name]="navItem.icon" />
-                                <span>{{ navItem.label }}</span>
+                                <span class="group-data-[collapsible=icon]:sr-only">{{ navItem.label }}</span>
                             </a>
                         </li>
                         }
@@ -31,27 +43,28 @@
             </hlm-sidebar-group>
         </hlm-sidebar-content>
 
+        @if (account(); as user) {
         <hlm-separator />
         <hlm-sidebar-footer>
-            <hlm-menubar class="bg-transparent border-0">
-                <button [hlmMenubarTrigger]="options"
-                    class="flex justify-between items-center gap-3.5 cursor-pointer w-full px-0 pr-1.5">
-                    <section class="flex gap-2 items-center">
+            <hlm-menubar class="bg-transparent border-0 group-data-[collapsible=icon]:p-0">
+                <button [attr.aria-label]="user.name" [hlmMenubarTrigger]="options"
+                    class="flex justify-between items-center gap-3.5 cursor-pointer w-full px-0 pr-1.5 group-data-[collapsible=icon]:pr-0">
+                    <section class="flex min-w-0 gap-2 items-center">
                         <hlm-avatar>
-                            <span hlmAvatarFallback>RG</span>
+                            <span hlmAvatarFallback>{{ user.initials }}</span>
                         </hlm-avatar>
 
-                        <article class="text-left">
-                            <p class="text-[13px] capitalize">james samuel</p>
-                            <p class="text-xs text-muted-foreground max-w-30 text-ellipsis overflow-clip">
-                                james.samuel@example.com</p>
+                        <article class="min-w-0 text-left group-data-[collapsible=icon]:hidden">
+                            <p class="text-[13px] capitalize truncate">{{ user.name }}</p>
+                            <p class="text-xs text-muted-foreground truncate" [title]="user.email">{{ user.email }}</p>
                         </article>
                     </section>
 
-                    <ng-icon name="lucideChevronsUpDown" />
+                    <ng-icon name="lucideChevronsUpDown" class="group-data-[collapsible=icon]:hidden" />
                 </button>
             </hlm-menubar>
         </hlm-sidebar-footer>
+        }
     </hlm-sidebar>
     }
 
@@ -73,10 +86,28 @@
             </button>
 
             <hlm-dropdown-menu-separator />
-            <button hlmDropdownMenuItem>
+            <button hlmDropdownMenuItem variant="destructive" (triggered)="signOutError.set(''); confirmation.open()">
                 <ng-icon name="lucideLogOut" />
                 <span class="capitalize">sign out</span>
             </button>
         </hlm-dropdown-menu-group>
     </hlm-dropdown-menu>
 </ng-template>
+
+<hlm-alert-dialog #confirmation>
+    <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+        <hlm-alert-dialog-header>
+            <h3 hlmAlertDialogTitle [class]="hlmH3">Sign out of FlockTrack?</h3>
+            <p hlmAlertDialogDescription class="mt-3">You’ll need to sign in again to access your workspace.</p>
+        </hlm-alert-dialog-header>
+        @if (signOutError()) {
+            <p role="alert" class="text-sm text-destructive">{{ signOutError() }}</p>
+        }
+        <hlm-alert-dialog-footer>
+            <button hlmAlertDialogCancel [disabled]="signingOut()">Cancel</button>
+            <button hlmAlertDialogAction variant="destructive" [disabled]="signingOut()" (click)="signOut()">
+                {{ signingOut() ? 'Signing out…' : 'Sign out' }}
+            </button>
+        </hlm-alert-dialog-footer>
+    </hlm-alert-dialog-content>
+</hlm-alert-dialog>
