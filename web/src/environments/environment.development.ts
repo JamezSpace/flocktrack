@@ -10,5 +10,5 @@ export const environment = {
      firebaseMeasurementId: "G-Z25J81QE2H",
 
      // custom api
-     apiBaseUrl: '',
+     apiBaseUrl: 'http://localhost:3000',
 };

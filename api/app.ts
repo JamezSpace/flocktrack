@@ -7,6 +7,7 @@ import { env } from "./config/env.config.ts";
 import firebasePlugin from "./plugins/firebase.plugin.ts";
 import emailPlugin from "./plugins/email.plugin.ts";
 import authPlugin from "./plugins/auth.plugin.ts";
+import corsPlugin from "./plugins/cors.plugin.ts";
 
 declare module "fastify" {
     interface FastifyInstance {
@@ -19,6 +20,7 @@ const buildApp = () => {
         logger: true
     });
 
+    app.register(corsPlugin);
     app.register(postgres, {
         connectionString: env.DB_CONN_STRING,
         max: 10
