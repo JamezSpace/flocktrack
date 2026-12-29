@@ -1,3 +1,4 @@
+import { mapSignInError } from './sign-in.error';
 import { computed, effect, inject, Injectable, signal, untracked } from "@angular/core";
 import { SessionStateEnum } from "../../enums/sessionState.enum";
 import { AuthStateEnum } from "../../enums/authState.enum";
@@ -116,9 +117,10 @@ export class AuthService {
           );
      }
 
-     async signIn(email: string, password: string): Promise<void> {
+     async signIn(email: string, password: string, remember = false): Promise<void> {
           return this.executeAuthOperation(async () => {
-               const user = await this.sessionService.signIn(email, password);
+               const user = await this.sessionService.signIn(email, password, remember)
+                    .catch(mapSignInError);
 
                await this.synchronizeIdentity(user.uid);
           });

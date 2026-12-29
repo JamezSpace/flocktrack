@@ -2,7 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { FIREBASE_AUTH } from '../../../firebase/firebase.tokens';
 import { SessionState } from '../../models/sessionState.model';
 import { SessionStateEnum } from '../../enums/sessionState.enum';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from 'firebase/auth';
+import { browserLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from 'firebase/auth';
 
 @Injectable({
   providedIn: 'root',
@@ -42,7 +42,8 @@ export class SessionService {
     this.destroyRef.onDestroy(unsubscribe);
   }
 
-  async signIn(email: string, password: string): Promise<User> {
+  async signIn(email: string, password: string, remember = false): Promise<User> {
+    await setPersistence(this.auth, remember ? browserLocalPersistence : browserSessionPersistence);
     const credential = await signInWithEmailAndPassword(
       this.auth,
       email,
