@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../platform/identity/services/auth/auth.service';
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthLayout } from './auth-layout';
@@ -8,7 +9,7 @@ describe('AuthLayout', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), { provide: AuthService, useValue: {} }],
       imports: [AuthLayout],
     }).compileComponents();
 
