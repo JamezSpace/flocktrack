@@ -10,7 +10,7 @@ import { InvitationNotFound, translateIdentityError } from "../../errors/identit
 import { randomUUID } from "node:crypto";
 import { ProvisioningStatus } from "../../../domain/enum/provisioning.enum.ts";
 import type { Auth } from "firebase-admin/auth";
-import { UserStatus } from "../../../domain/enum/identity.enum.ts";
+import { RoleCode, UserStatus } from "../../../domain/enum/identity.enum.ts";
 import type { I_IdentityRepository } from "../../../infrastructure/abstraction/identity.repository.interface.ts";
 import type { I_ProvisioningRepository } from "../../../infrastructure/abstraction/provisioning.repository.interface.ts";
 import type { InviteUserInput } from "../../model/identity.service.model.ts";
@@ -74,6 +74,9 @@ class ProvisioningService implements I_ProvisioningService {
         };
 
         try {
+            if (operation.payload.roles.some(code => !Object.values(RoleCode).includes(code)))
+                throw new IdentityConflict("Provisioning references an unsupported role.");
+
             await this.withLeaseRenewal(lease, check => this.ensureFirebaseUser(operation, check));
             return await this.completeProvisioning(operation, lease);
         } catch (error) {

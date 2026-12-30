@@ -41,7 +41,11 @@ PROFILE_REVIEWER is a capability-based role rather than a physical appointment. 
 
 ## Current and planned role mappings
 
-The original role seed contains ADMIN, LEADERSHIP, ATTENDANCE_MANAGER, CHECK_IN_OPERATOR, UNIT_COORDINATOR and FOLLOW_UP_OFFICER. Migrations 006 and 007 establish the Identity permission schema and original three ADMIN permissions, verified on the live first-administrator path.
+After migration 011, the five operational roles are ADMIN, LEADERSHIP, ATTENDANCE_MANAGER, CHECK_IN_OPERATOR and FOLLOW_UP_OFFICER. Attendance managers can share unit attendance reports with unit heads without granting them application access.
+
+Migration 011 removes the unit coordinator role and its assignments without granting replacement access. Review accounts that lose their only role and any unfinished provisioning operations requesting it.
+
+Migrations 006 and 007 establish the Identity permission schema and original three ADMIN permissions, verified on the live first-administrator path.
 
 Migration 010 introduces PROFILE_REVIEWER and People permissions, using the same Identity permission schema. The separation is deliberate:
 
@@ -51,7 +55,7 @@ Migration 010 introduces PROFILE_REVIEWER and People permissions, using the same
 | ATTENDANCE_MANAGER | Same initial People permissions as CHECK_IN_OPERATOR; no profile-review authority by virtue of this role. |
 | PROFILE_REVIEWER | Read accessible profile change requests, adjudicate requests and read applied change history. |
 | ADMIN | Read and manage academic/residential reference data; no implicit attendee-profile read or review privileges. |
-| LEADERSHIP, UNIT_COORDINATOR, FOLLOW_UP_OFFICER | People grants deferred until their use cases and data scopes are defined. |
+| LEADERSHIP, FOLLOW_UP_OFFICER | People grants deferred until their use cases and data scopes are defined. |
 
 See [People authorization and profile modifications](../people/profile-change-management.md) for the exact permission codes, domain checks and audit workflow. Workers may read their own requests; reviewers must be able to inspect requests within their authorized review scope. Request and profile access scopes must be enforced in application services rather than assumed from a permission name.
 
