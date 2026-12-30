@@ -49,7 +49,8 @@ export class CheckIn {
   private readonly search = viewChild.required<ElementRef<HTMLInputElement>>('search');
   protected readonly initials = memberInitials;
   protected readonly query = signal('');
-  protected readonly confirmation = signal('');
+  protected readonly checkedInName = signal('');
+  protected readonly phoneMatch = signal(false);
   protected readonly error = signal('');
   protected readonly formError = signal('');
   protected readonly searching = signal(false);
@@ -99,7 +100,8 @@ export class CheckIn {
   }
 
   protected updateSearch(value: string) {
-    this.confirmation.set('');
+    this.checkedInName.set('');
+    this.phoneMatch.set(false);
     this.confirming.set('');
     this.error.set('');
     this.matches.set([]);
@@ -145,14 +147,12 @@ export class CheckIn {
       );
       sheet.close();
       this.clearSearch();
-      this.confirmation.set(
-        [firstName.trim(), lastName.trim()].filter(Boolean).join(' ') + ' checked in',
-      );
+      this.checkedInName.set([firstName.trim(), lastName.trim()].filter(Boolean).join(' '));
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) {
         sheet.close();
         this.clearSearch(phoneNumber);
-        this.confirmation.set('Phone number found. Confirm the attendee below.');
+        this.phoneMatch.set(true);
       } else {
         this.formError.set(
           error instanceof HttpErrorResponse && error.status === 400
@@ -177,7 +177,7 @@ export class CheckIn {
         this.api.post('/api/attendance/check-ins', { id: member.id, kind: member.kind }),
       );
       this.clearSearch();
-      this.confirmation.set(member.name + ' checked in');
+      this.checkedInName.set(member.name);
     } catch (error) {
       this.updateSearch(this.query());
       this.error.set(

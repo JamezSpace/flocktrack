@@ -47,11 +47,18 @@
     <p role="alert" class="mb-3 text-destructive">{{ error() }}</p>
   }
   <div role="status" aria-atomic="true">
-    @if (confirmation()) {
+    @if (checkedInName(); as name) {
+      <p
+        class="mb-3 flex items-center justify-center gap-2 rounded-lg bg-(--success-soft) p-4 text-center font-medium shadow-sm shadow-(color:--success)/10"
+      >
+        <ng-icon name="lucideCheck" class="shrink-0 text-(--success)" size="1.25rem" aria-hidden="true" />
+        {{ name }} checked in
+      </p>
+    } @else if (phoneMatch()) {
       <p
         class="mb-3 flex items-center justify-center gap-2 rounded-lg bg-muted p-4 text-center font-medium"
       >
-        {{ confirmation() }}
+        Phone number found. Confirm the attendee below.
       </p>
     }
     @if (searching()) {

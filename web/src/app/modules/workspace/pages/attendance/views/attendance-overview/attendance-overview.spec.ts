@@ -126,5 +126,10 @@ describe('AttendanceOverview data dependency', () => {
     expect(page.textContent).not.toContain('Sunday Service');
     expect(page.textContent).not.toContain('Loading attendance…');
     expect(page.textContent).not.toContain('Sample data');
+    const summary = page.querySelector('[aria-labelledby="service-attendance-title"]')!;
+    expect(summary.textContent).toContain('Total present');
+    expect(Array.from(summary.querySelectorAll('dd'), count => count.textContent.trim())).toEqual(['87', '0']);
+    expect(summary.querySelector('button[aria-label="Refresh counts"]')).toBeTruthy();
+    expect(summary.querySelector('app-segmented-progress')).toBeNull();
   });
 });

@@ -8,12 +8,11 @@ import { HLM_CHART_THEME, HlmChartImports, hlmChartTooltip } from '@spartan-ng/h
 import { HlmButtonGroupImports } from '@spartan-ng/helm/button-group';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCheck, lucideSearch } from '@ng-icons/lucide';
+import { lucideCheck, lucideRefreshCw, lucideSearch, lucideUsers } from '@ng-icons/lucide';
 import { defineChart, lineY } from '@tanstack/charts';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { scalePoint } from '@tanstack/charts/scales/point';
 import { ActiveService } from '../../../../components/active-service/active-service';
-import { SegmentedProgress } from '../../../../components/segmented-progress/segmented-progress';
 import { AttendanceService } from '../../services/attendance.service';
 import { AttendanceTrendPoint } from '../../models/views/attendance-overview';
 
@@ -29,12 +28,11 @@ import { AttendanceTrendPoint } from '../../models/views/attendance-overview';
     HlmInputGroupImports,
     NgIcon,
     RouterLink,
-    SegmentedProgress,
   ],
   selector: 'app-attendance-overview',
   styleUrl: './attendance-overview.css',
   templateUrl: './attendance-overview.html',
-  viewProviders: [provideIcons({ lucideCheck, lucideSearch })],
+  viewProviders: [provideIcons({ lucideCheck, lucideRefreshCw, lucideSearch, lucideUsers })],
 })
 export class AttendanceOverview {
   private readonly attendanceService = inject(AttendanceService);
@@ -52,13 +50,6 @@ export class AttendanceOverview {
   protected readonly activeService = computed(() => this.overviewData()?.activeService ?? null);
   protected readonly provisionalCount = computed(() => this.activeService()?.checkIns.filter(row => row.classification === 'Provisional').length ?? 0);
   protected readonly visibleCheckIns = computed(() => this.activeService()?.checkIns.slice(0, 5) ?? []);
-  protected readonly attendancePercentage = computed(() => {
-    const service = this.activeService();
-    return service && service.expected > 0
-      ? Math.round((service.checkedIn / service.expected) * 100)
-      : 0;
-  });
-
   serviceDateFormatter = new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',

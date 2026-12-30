@@ -73,6 +73,7 @@ describe('CheckIn', () => {
     await fixture.whenStable();
     expect(page.querySelector('input')!.value).toBe('');
     expect(page.textContent).toContain('Bello checked in');
+    expect(page.querySelector('[role="status"] ng-icon[name="lucideCheck"]')).not.toBeNull();
   });
 
   it('returns to search for a known phone instead of adding a second record', async () => {
@@ -117,6 +118,7 @@ describe('CheckIn', () => {
     await Promise.resolve();
     await fixture.whenStable();
     expect(page.textContent).toContain('Ada checked in');
+    expect(page.querySelector('[role="status"] ng-icon[name="lucideCheck"]')).not.toBeNull();
     expect(page.querySelector('input')!.value).toBe('');
   });
 });

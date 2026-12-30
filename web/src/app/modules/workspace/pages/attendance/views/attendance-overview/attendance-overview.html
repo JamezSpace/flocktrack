@@ -38,26 +38,37 @@
           </button>
         </app-active-service>
 
-        <hlm-card size="sm" class="service-attendance-card w-full max-w-sm border border-border/80 bg-card/65 ring-0">
-          <div hlmCardContent class="flex flex-col gap-2">
-            <p class="text-muted-foreground">Service attendance</p>
+        <hlm-card size="sm" class="min-w-0 grow basis-sm justify-center border bg-card/65 ring-0 lg:max-w-sm"
+          aria-labelledby="service-attendance-title">
+          <div hlmCardContent class="grid gap-3 tabular-nums">
+            <header class="flex items-center justify-between gap-2">
+              <h2 id="service-attendance-title" class="text-xl font-semibold tracking-tight">Service attendance</h2>
+              <button hlmBtn type="button" variant="outline" size="icon" aria-label="Refresh counts"
+                class="cursor-pointer text-blue-600 hover:text-blue-700 dark:text-blue-400" (click)="overview.reload()">
+                <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+              </button>
+            </header>
 
-            <div class="flex items-baseline justify-between">
-              <p class="flex items-baseline gap-0.5 tabular-nums">
-                <strong class="text-xl leading-none font-semibold">{{ service.checkedIn }}</strong>
-                @if(service.expected){<span class="text-muted-foreground">/ {{ service.expected }}</span>}
-              </p>
-              @if(service.expected){<p class="font-semibold text-(--success) tabular-nums">{{ attendancePercentage() }}%</p>}
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="font-display text-4xl leading-none font-bold">{{ service.checkedIn }}</p>
+                <p class="mt-1 text-lg font-medium text-muted-foreground">Total present</p>
+              </div>
+              <span class="grid size-12 place-items-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+                <ng-icon name="lucideUsers" size="1.625rem" aria-hidden="true" />
+              </span>
             </div>
 
-            @if(service.expected){<app-segmented-progress class="block" [value]="service.checkedIn" [max]="service.expected"
-              [segments]="20" />
-
-            <p class="text-muted-foreground">Members checked in</p>
-            } @else {
-              <p>{{service.checkedIn - provisionalCount()}} registered · {{provisionalCount()}} provisional</p>
-              <button hlmBtn variant="outline" (click)="overview.reload()">Refresh counts</button>
-            }
+            <dl class="grid grid-cols-2 divide-x border-t pt-3">
+              <div>
+                <dt class="attendance-label"><span class="bg-slate-400"></span>Registered</dt>
+                <dd class="mt-1 text-3xl leading-none font-bold">{{ service.checkedIn - provisionalCount() }}</dd>
+              </div>
+              <div class="ps-3 sm:ps-5">
+                <dt class="attendance-label"><span class="bg-orange-400"></span>Provisional</dt>
+                <dd class="mt-1 text-3xl leading-none font-bold text-orange-700 dark:text-orange-400">{{ provisionalCount() }}</dd>
+              </div>
+            </dl>
           </div>
         </hlm-card>
       </section>
