@@ -1,15 +1,16 @@
+import type { ReferenceInput } from "../../model/reference-data.service.model.ts";
 import type { I_PeopleService } from "../abstraction/people.service.interface.ts";
 import type { RegisterPersonInput } from "../../model/people.service.model.ts";
 import type { WithPeopleTransaction } from "../../people.transaction.ts";
 import type { NewPerson, ResidenceDetails } from "../../../domain/abstraction/person.domain.model.ts";
 import type { I_IdentityRepository } from "../../../../identity/infrastructure/abstraction/identity.repository.interface.ts";
-import { PermissionCode } from "../../../../identity/domain/enum/permission.enum.ts";
+import { PermissionCode, type PermissionCodeType } from "../../../../identity/domain/enum/permission.enum.ts";
 import { requirePermission } from "../../../../identity/application/authorization.guard.ts";
 import { IdentityNotFound, translateIdentityError } from "../../../../identity/application/errors/identity.errors.ts";
 import { PersonPolicy } from "../../../domain/person.policy.ts";
 import { ResidenceType } from "../../../domain/enum/people.enum.ts";
 import { normalizePhoneNumber } from "../../phone-number.normalizer.ts";
-import { InvalidPersonRegistration, translatePeopleError } from "../../errors/people.errors.ts";
+import { InvalidPersonRegistration, translatePeopleError, ReferenceConflict, ReferenceUnavailable } from "../../errors/people.errors.ts";
 
 interface PeopleDependencies {
     identities: Pick<I_IdentityRepository, "findByFirebaseUid">;
@@ -18,6 +19,36 @@ interface PeopleDependencies {
 
 class PeopleService implements I_PeopleService {
     constructor(private readonly dependencies: PeopleDependencies) {}
+
+    private async authorizeReferenceData(firebaseUid: string, permission: PermissionCodeType) {
+        const requester = await this.dependencies.identities.findByFirebaseUid(firebaseUid)
+            .catch(translateIdentityError);
+        if (!requester) throw new IdentityNotFound();
+        requirePermission(requester, permission);
+    }
+
+    async listReferenceData(firebaseUid: string) {
+        await this.authorizeReferenceData(firebaseUid, PermissionCode.READ_PEOPLE_REFERENCE_DATA);
+        return this.dependencies.withTransaction(({ referenceData }) => referenceData.list());
+    }
+
+    async saveReferenceData(input: ReferenceInput, firebaseUid: string, id?: string) {
+        await this.authorizeReferenceData(firebaseUid, PermissionCode.MANAGE_PEOPLE_REFERENCE_DATA);
+        try {
+            const saved = await this.dependencies.withTransaction(({ referenceData }) =>
+                referenceData.save(input, id));
+            if (!saved) throw new ReferenceUnavailable("Record or active faculty not found.");
+            return saved;
+        } catch (error) {
+            if (error && typeof error === "object" && "code" in error) {
+                if (error.code === "23505")
+                    throw new ReferenceConflict("A record with this name already exists.");
+                if (error.code === "23503")
+                    throw new ReferenceConflict("This record is in use and cannot be changed.");
+            }
+            throw error;
+        }
+    }
 
     async registerPerson(input: RegisterPersonInput, firebaseUid: string) {
         const requester = await this.dependencies.identities.findByFirebaseUid(firebaseUid)

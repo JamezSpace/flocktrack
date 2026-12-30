@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { PersonInvariantError } from "../domain/person.domain.error.ts";
-import { InvalidPersonRegistration, PhoneNumberConflict } from "../application/errors/people.errors.ts";
+import { InvalidPersonRegistration, PhoneNumberConflict, ReferenceConflict, ReferenceUnavailable } from "../application/errors/people.errors.ts";
 import {
     IdentityAccessDenied,
     IdentityNotFound,
@@ -9,6 +9,12 @@ import {
 import { mapIdentityError } from "../../identity/presentation/identity.error-mapper.ts";
 
 function mapPeopleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
+    if (error instanceof ReferenceConflict)
+        return reply.code(409).send({ code: "REFERENCE_CONFLICT", message: error.message });
+
+    if (error instanceof ReferenceUnavailable)
+        return reply.code(404).send({ code: "REFERENCE_UNAVAILABLE", message: error.message });
+
     if (error instanceof PersonInvariantError)
         return reply.code(400).send({ code: error.code, message: error.message });
 

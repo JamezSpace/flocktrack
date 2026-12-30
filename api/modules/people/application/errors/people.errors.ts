@@ -14,4 +14,7 @@ function translatePeopleError(error: unknown): never {
     throw error;
 }
 
-export { InvalidPersonRegistration, PhoneNumberConflict, translatePeopleError };
+class ReferenceConflict extends Error {}
+class ReferenceUnavailable extends Error {}
+
+export { ReferenceConflict, ReferenceUnavailable, InvalidPersonRegistration, PhoneNumberConflict, translatePeopleError };
