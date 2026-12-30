@@ -92,10 +92,6 @@
 }
 
 .directory-search,
-.directory-table-header {
-  background-color: color-mix(in srgb, var(--card) 65%, var(--muted));
-}
-
 .sort-button {
   cursor: pointer;
   color: var(--people-accent);

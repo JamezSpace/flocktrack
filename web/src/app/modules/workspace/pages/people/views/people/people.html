@@ -2,7 +2,7 @@
   <header class="mb-2.5">
     <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl mb-2.5">People</h1>
 
-    <p>Manage members, view profiles, and keep member information up to date.</p>
+    <p>Browse the directory and view individual profiles.</p>
   </header>
 
 
@@ -55,83 +55,9 @@
         }
       </button>
 
-      <hlm-sheet #addSheet="hlmSheet" side="right" class="block">
-        <button hlmBtn hlmSheetTrigger type="button" class="cursor-pointer w-full">
-          <ng-icon name="lucidePlus" aria-hidden="true" />
-          Add Member
-        </button>
-
-        <hlm-sheet-content *hlmSheetPortal class="gap-5 overflow-y-auto p-5 data-[side=right]:w-full sm:p-6">
-          <hlm-sheet-header class="p-0 pr-8">
-            <h2 hlmSheetTitle class="font-display text-2xl font-bold">Add Member</h2>
-            <p hlmSheetDescription>Enter the member’s contact and group details.</p>
-          </hlm-sheet-header>
-
-          <form [formGroup]="memberForm" (ngSubmit)="addMember(addSheet)" class="space-y-4">
-            <div hlmField>
-              <label for="new-member-name" hlmFieldLabel>Full name</label>
-              <input hlmInput id="new-member-name" formControlName="name" type="text" autocomplete="name" required
-                [attr.aria-invalid]="memberForm.controls.name.touched && memberForm.controls.name.invalid"
-                [attr.aria-describedby]="memberForm.controls.name.touched && memberForm.controls.name.invalid ? 'new-member-name-error' : null" />
-              @if (memberForm.controls.name.touched && memberForm.controls.name.invalid) {
-              <p id="new-member-name-error" class="text-sm text-destructive">Enter a name.</p>
-              }
-            </div>
-
-            <div hlmField>
-              <label for="new-member-phone" hlmFieldLabel>Phone number</label>
-              <input hlmInput id="new-member-phone" formControlName="phone" type="tel" autocomplete="tel" required
-                [attr.aria-invalid]="memberForm.controls.phone.touched && memberForm.controls.phone.invalid"
-                [attr.aria-describedby]="memberForm.controls.phone.touched && memberForm.controls.phone.invalid ? 'new-member-phone-error' : null" />
-              @if (memberForm.controls.phone.touched && memberForm.controls.phone.invalid) {
-              <p id="new-member-phone-error" class="text-sm text-destructive">Enter a valid phone number.</p>
-              }
-            </div>
-
-            <div hlmField>
-              <label for="new-member-classification" hlmFieldLabel>Classification</label>
-              <hlm-select formControlName="classification" class="w-full">
-                <hlm-select-trigger buttonId="new-member-classification" class="w-full">
-                  <hlm-select-value placeholder="Choose a classification" />
-                </hlm-select-trigger>
-                <hlm-select-content *hlmSelectPortal>
-                  <hlm-select-group>
-                    @for (classification of classifications; track classification) {
-                    <hlm-select-item [value]="classification">{{ classification }}</hlm-select-item>
-                    }
-                  </hlm-select-group>
-                </hlm-select-content>
-              </hlm-select>
-            </div>
-
-            <div hlmField>
-              <label for="new-member-unit" hlmFieldLabel>Unit / Group</label>
-              <hlm-select formControlName="unit" class="w-full" required>
-                <hlm-select-trigger buttonId="new-member-unit" class="w-full"
-                  [aria-invalid]="memberForm.controls.unit.touched && memberForm.controls.unit.invalid"
-                  [attr.aria-describedby]="memberForm.controls.unit.touched && memberForm.controls.unit.invalid ? 'new-member-unit-error' : null">
-                  <hlm-select-value placeholder="Choose a unit or group" />
-                </hlm-select-trigger>
-                <hlm-select-content *hlmSelectPortal>
-                  <hlm-select-group>
-                    @for (unit of units(); track unit) {
-                    <hlm-select-item [value]="unit">{{ unit }}</hlm-select-item>
-                    }
-                  </hlm-select-group>
-                </hlm-select-content>
-              </hlm-select>
-              @if (memberForm.controls.unit.touched && memberForm.controls.unit.invalid) {
-              <p id="new-member-unit-error" class="text-sm text-destructive">Choose a unit or group.</p>
-              }
-            </div>
-
-            <div class="flex flex-wrap justify-end gap-2 pt-2">
-              <button hlmBtn hlmSheetClose type="button" variant="outline">Cancel</button>
-              <button hlmBtn type="submit" class="cursor-pointer">Add Member</button>
-            </div>
-          </form>
-        </hlm-sheet-content>
-      </hlm-sheet>
+      @if (peopleService.canRegister()) {
+        <app-register-person (registered)="registered($event)" />
+      }
     </div>
 
     <div id="people-filters" [hidden]="!filtersOpen()" class="rounded-xl border border-border bg-card p-3 sm:p-4">
@@ -176,62 +102,64 @@
 
     <div hlmCard class="directory-card gap-0 rounded-xl py-0">
       @if (pageMembers().length) {
-      <table class="hidden w-full border-collapse text-start lg:table">
-        <caption class="sr-only">Members</caption>
-        <thead class="directory-table-header text-sm text-muted-foreground">
-          <tr>
-            <th scope="col" class="px-5 py-3 text-start font-medium" [attr.aria-sort]="nameSort()">
-              <button type="button"
-                class="sort-button inline-flex items-center gap-1.5 rounded-sm focus-visible:outline-2"
-                (click)="toggleNameSort()">
-                Name
-                <ng-icon
-                  [name]="nameSort() === 'ascending' ? 'lucideArrowUp' : nameSort() === 'descending' ? 'lucideArrowDown' : 'lucideArrowDownUp'"
-                  aria-hidden="true" />
-              </button>
-            </th>
-            <th scope="col" class="px-3 py-3 text-start font-medium">Classification</th>
-            <th scope="col" class="px-3 py-3 text-start font-medium">Unit / Group</th>
-            <th scope="col" class="px-3 py-3 text-start font-medium">Status</th>
-            <th scope="col" class="w-14"><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-border border-t border-border">
-          @for (member of pageMembers(); track member.id) {
-          <tr>
-            <th scope="row" class="px-5 py-3 text-start">
-              <div class="flex items-center gap-3">
-                <ng-container [ngTemplateOutlet]="avatar" [ngTemplateOutletContext]="{ $implicit: member.name }" />
-                <div>
-                  <p class="font-semibold">{{ member.name }}</p>
-                  <p class="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums">{{ member.id }}</p>
+      <div hlmTableContainer class="hidden lg:block">
+        <table hlmTable>
+          <caption hlmCaption class="sr-only">People</caption>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh scope="col" class="ps-5" [attr.aria-sort]="nameSort()">
+                <button type="button"
+                  class="sort-button inline-flex items-center gap-1.5 rounded-sm focus-visible:outline-2"
+                  (click)="toggleNameSort()">
+                  Name
+                  <ng-icon
+                    [name]="nameSort() === 'ascending' ? 'lucideArrowUp' : nameSort() === 'descending' ? 'lucideArrowDown' : 'lucideArrowDownUp'"
+                    aria-hidden="true" />
+                </button>
+              </th>
+              <th hlmTh scope="col">Classification</th>
+              <th hlmTh scope="col">Unit / Group</th>
+              <th hlmTh scope="col">Status</th>
+              <th hlmTh scope="col" class="w-14"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (member of pageMembers(); track member.id) {
+            <tr hlmTr>
+              <th hlmTh scope="row" class="ps-5 py-3">
+                <div class="flex items-center gap-3">
+                  <ng-container [ngTemplateOutlet]="avatar" [ngTemplateOutletContext]="{ $implicit: member.name }" />
+                  <div>
+                    <p class="font-semibold">{{ member.name }}</p>
+                    <p class="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums">{{ member.id }}</p>
+                  </div>
                 </div>
-              </div>
-            </th>
-            <td class="px-3 py-3">
-              <span class="classification-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm"
-                [attr.data-classification]="member.classification">
-                <ng-icon [name]="classificationIcons[member.classification]" aria-hidden="true" />
-                {{ member.classification }}
-              </span>
-            </td>
-            <td class="px-3 py-3">{{ member.unit }}</td>
-            <td class="px-3 py-3">
-              <ng-container [ngTemplateOutlet]="statusBadge" [ngTemplateOutletContext]="{ $implicit: member.status }" />
-            </td>
-            <td class="pe-4 text-end">
-              <button hlmBtn type="button" variant="ghost" size="icon" class="rounded-lg"
-                [attr.aria-label]="'View details for ' + member.name" aria-haspopup="dialog"
-                (click)="viewMember(member, detailsSheet)">
-                <ng-icon name="lucideEllipsis" aria-hidden="true" />
-              </button>
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
+              </th>
+              <td hlmTd>
+                <span class="classification-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm"
+                  [attr.data-classification]="member.classification">
+                  <ng-icon [name]="classificationIcons[member.classification]" aria-hidden="true" />
+                  {{ member.classification }}
+                </span>
+              </td>
+              <td hlmTd>{{ member.unit }}</td>
+              <td hlmTd>
+                <ng-container [ngTemplateOutlet]="statusBadge" [ngTemplateOutletContext]="{ $implicit: member.status }" />
+              </td>
+              <td hlmTd class="pe-4 text-end">
+                <button hlmBtn type="button" variant="ghost" size="icon" class="rounded-lg"
+                  [attr.aria-label]="'View details for ' + member.name" aria-haspopup="dialog"
+                  (click)="viewMember(member, detailsSheet)">
+                  <ng-icon name="lucideEllipsis" aria-hidden="true" />
+                </button>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
 
-      <ul role="list" aria-label="Members" class="divide-y divide-border lg:hidden">
+      <ul role="list" aria-label="People" class="divide-y divide-border lg:hidden">
         @for (member of pageMembers(); track member.id) {
         <li>
           <button type="button"
@@ -285,7 +213,7 @@
       </footer>
       } @else {
       <div class="px-4 py-10 text-center">
-        <p role="status" class="font-medium">No members match your search or filters.</p>
+        <p role="status" class="font-medium">No people match your search or filters.</p>
         <button hlmBtn type="button" variant="link" (click)="clearFilters()">Clear search and filters</button>
       </div>
       }
@@ -297,7 +225,7 @@
       @if (selectedMember(); as member) {
       <hlm-sheet-header class="p-0 pr-8">
         <h2 hlmSheetTitle class="font-display text-2xl">{{ member.name }}</h2>
-        <p hlmSheetDescription>Member ID: {{ member.id }}</p>
+        <p hlmSheetDescription>Person ID: {{ member.id }}</p>
       </hlm-sheet-header>
 
       <ul class="grid grid-cols-2 gap-x-3 gap-y-5 border-t border-border pt-5">
@@ -332,7 +260,7 @@
       }
     </hlm-sheet-content>
   </hlm-sheet>
-  <p role="status" class="sr-only">{{ announcement() }}</p>
+  <p role="status" class="text-sm text-primary">{{ announcement() }}</p>
 </div>
 
 <ng-template #avatar let-name>

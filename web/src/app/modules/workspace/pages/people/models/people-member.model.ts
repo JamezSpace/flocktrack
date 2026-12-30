@@ -1,4 +1,4 @@
-export type MemberClassification = 'Member' | 'Worker' | 'Leader';
+export type MemberClassification = 'Visitor' | 'Member' | 'Worker' | 'Leader';
 export type MemberStatus = 'Active' | 'Inactive';
 
 export interface PeopleMember {
@@ -11,4 +11,14 @@ export interface PeopleMember {
   readonly joinedOn: string;
 }
 
-export type NewPeopleMember = Pick<PeopleMember, 'name' | 'phone' | 'classification' | 'unit'>;
+export interface Registration {
+  firstName: string;
+  lastName: string;
+  phoneNumbers: { phoneNumber: string; isPrimary: true }[];
+  gender: 'MALE' | 'FEMALE';
+  academic:
+    { isUiStudent: false } | { isUiStudent: true; departmentId: string; currentLevel: number };
+  residence:
+    | { residenceType: 'OFF_CAMPUS'; address: string }
+    | { residenceType: 'PUBLIC_HALL' | 'PRIVATE_HALL'; hallId: string };
+}

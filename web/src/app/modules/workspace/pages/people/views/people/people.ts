@@ -1,6 +1,6 @@
+import { RegisterPerson } from '../../components/register-person/register-person';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
@@ -12,7 +12,6 @@ import {
   lucideCrown,
   lucideEllipsis,
   lucideListFilter,
-  lucidePlus,
   lucideSearch,
   lucideShieldCheck,
   lucideUserRoundCheck,
@@ -21,12 +20,11 @@ import {
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmFieldImports } from "@spartan-ng/helm/field";
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { createPageArray, HlmPaginationImports } from '@spartan-ng/helm/pagination';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSheetImports, type HlmSheet } from '@spartan-ng/helm/sheet';
+import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmButtonGroupImports } from '@spartan-ng/helm/button-group';
 import type { MemberClassification, MemberStatus, PeopleMember } from '../../models/people-member.model';
 import { PeopleService } from '../../services/people.service';
@@ -36,21 +34,20 @@ type NameSort = 'none' | 'ascending' | 'descending';
 
 @Component({
   imports: [
+    RegisterPerson,
     DatePipe,
     DecimalPipe,
     NgTemplateOutlet,
-    ReactiveFormsModule,
     NgIcon,
     HlmAvatarImports,
     HlmButtonImports,
     HlmCardImports,
-    HlmInputImports,
-    HlmFieldImports,
     HlmInputGroupImports,
     HlmPaginationImports,
     HlmSelectImports,
     HlmSheetImports,
     HlmButtonGroupImports,
+    HlmTableImports,
   ],
   selector: 'app-people',
   styleUrl: './people.css',
@@ -67,7 +64,6 @@ type NameSort = 'none' | 'ascending' | 'descending';
       lucideCrown,
       lucideEllipsis,
       lucideListFilter,
-      lucidePlus,
       lucideSearch,
       lucideShieldCheck,
       lucideUserRoundCheck,
@@ -76,20 +72,19 @@ type NameSort = 'none' | 'ascending' | 'descending';
   ],
 })
 export class People {
-  private readonly peopleService = inject(PeopleService);
-  private readonly formBuilder = inject(NonNullableFormBuilder);
+  protected readonly peopleService = inject(PeopleService);
   private readonly nameCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
   private readonly PAGE_SIZE = 10;
 
   protected readonly categories: readonly { value: DirectoryCategory; label: string }[] = [
-    { value: 'all', label: 'All Members' },
+    { value: 'all', label: 'All People' },
     { value: 'Worker', label: 'Workers' },
     { value: 'Leader', label: 'Leaders' },
     { value: 'Inactive', label: 'Inactive' },
   ];
-  protected readonly classifications: readonly MemberClassification[] = ['Member', 'Worker', 'Leader'];
   protected readonly statuses: readonly MemberStatus[] = ['Active', 'Inactive'];
   protected readonly classificationIcons: Record<MemberClassification, string> = {
+    Visitor: 'lucideUserRoundCheck',
     Member: 'lucideUsers',
     Worker: 'lucideCrown',
     Leader: 'lucideShieldCheck',
@@ -103,13 +98,6 @@ export class People {
   protected readonly nameSort = signal<NameSort>('none');
   protected readonly selectedMember = signal<PeopleMember | null>(null);
   protected readonly announcement = signal('');
-
-  protected readonly memberForm = this.formBuilder.group({
-    name: ['', [Validators.required, Validators.pattern(/\S/)]],
-    phone: ['', [Validators.required, Validators.pattern(/^\+?[\d ()-]*\d[\d ()-]*$/)]],
-    classification: this.formBuilder.control<MemberClassification>('Member'),
-    unit: ['General', [Validators.required, Validators.pattern(/\S/)]],
-  });
 
   protected readonly units = computed(() =>
     Array.from(new Set(this.peopleService.members().map((member) => member.unit))).sort(),
@@ -125,7 +113,7 @@ export class People {
     const recentCutoff = now.toISOString().slice(0, 10);
 
     return [
-      { label: 'Total Members', icon: 'lucideUsers', tone: 'total', count: members.length },
+      { label: 'Total People', icon: 'lucideUsers', tone: 'total', count: members.length },
       {
         label: 'Active',
         icon: 'lucideUserRoundCheck',
@@ -222,17 +210,9 @@ export class People {
     sheet.open();
   }
 
-  protected addMember(sheet: HlmSheet): void {
-    if (this.memberForm.invalid) {
-      this.memberForm.markAllAsTouched();
-      return;
-    }
-
-    const member = this.peopleService.addMember(this.memberForm.getRawValue());
-    this.memberForm.reset();
+  protected registered(person: PeopleMember): void {
     this.clearFilters();
     this.nameSort.set('none');
-    this.announcement.set(`${member.name} added to the directory.`);
-    sheet.close();
+    this.announcement.set(person.name + ' registered as a visitor.');
   }
 }
