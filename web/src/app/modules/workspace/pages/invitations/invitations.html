@@ -1,0 +1,240 @@
+<section class="mx-auto max-w-6xl py-3 sm:py-6">
+  <header class="flex flex-wrap items-center justify-between gap-4 border-b pb-6">
+    <div>
+      <h1 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">Invitations</h1>
+      <p class="mt-2 text-muted-foreground">Manage invitations to FlockTrack.</p>
+    </div>
+    @if (canInvite()) {
+      <hlm-sheet #sheet="hlmSheet" side="right">
+        <button hlmBtn hlmSheetTrigger (click)="error.set('')" [disabled]="!!busy()">
+          <ng-icon name="lucidePlus" /> Invite user
+        </button>
+        <hlm-sheet-content
+          *hlmSheetPortal
+          class="overflow-y-auto p-6 data-[side=right]:w-full sm:max-w-md"
+        >
+          <hlm-sheet-header class="p-0 pr-8">
+            <h2 hlmSheetTitle class="font-display text-2xl font-bold">Invite user</h2>
+            <p hlmSheetDescription>Send an invitation to access FlockTrack.</p>
+          </hlm-sheet-header>
+          <form [formGroup]="form" (ngSubmit)="send(sheet)" class="mt-4 flex flex-1 flex-col gap-5">
+            @for (field of ['firstName', 'lastName', 'email']; track field) {
+              @let label =
+                field === 'email'
+                  ? 'Email address'
+                  : field === 'firstName'
+                    ? 'First name'
+                    : 'Last name';
+              <label class="grid gap-2 text-sm font-medium">
+                {{ label }}
+                <input
+                  hlmInput
+                  [formControlName]="field"
+                  [name]="field"
+                  [type]="field === 'email' ? 'email' : 'text'"
+                  [placeholder]="'Enter ' + label.toLowerCase()"
+                  [readOnly]="!!busy()"
+                />
+                @if (form.get(field)?.touched && form.get(field)?.invalid) {
+                  <span class="text-destructive">{{
+                    field === 'email' ? 'Enter a valid email address.' : 'Enter 2–100 characters.'
+                  }}</span>
+                }
+              </label>
+            }
+            <div class="grid gap-2 text-sm">
+              <label for="assigned-roles" class="font-medium">Assigned roles</label>
+              <hlm-select-multiple formControlName="roles">
+                <hlm-select-trigger buttonId="assigned-roles" class="h-auto min-h-10 w-full">
+                  <span class="flex flex-wrap gap-1">
+                    @for (role of form.controls.roles.value; track role) {
+                      <span class="rounded bg-primary/10 px-2 py-1 text-primary">{{
+                        names[role]
+                      }}</span>
+                    } @empty {
+                      Choose roles
+                    }
+                  </span>
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  @for (role of roles; track role) {
+                    <hlm-select-item [value]="role">{{ names[role] }}</hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select-multiple>
+              @if (form.controls.roles.touched && form.controls.roles.invalid) {
+                <p class="text-destructive">Select at least one role.</p>
+              }
+              <p class="text-muted-foreground">Assign only roles that have been authorized.</p>
+            </div>
+            @if (error()) {
+              <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+            }
+            <hlm-sheet-footer class="mt-auto flex-row justify-end border-t px-0 pt-4">
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                [disabled]="!!busy()"
+                (click)="form.reset(); sheet.close()"
+              >
+                Cancel
+              </button>
+              <button hlmBtn type="submit" [disabled]="!!busy()">
+                @if (busy()) {
+                  <hlm-spinner />
+                }
+                Send invitation
+              </button>
+            </hlm-sheet-footer>
+          </form>
+        </hlm-sheet-content>
+      </hlm-sheet>
+    }
+  </header>
+  @if (pending(); as request) {
+    <div role="status" class="mt-4 rounded-lg border p-3 text-sm">
+      <strong>{{ request.email }}</strong> ·
+      @if (operation.error()) {
+        Could not check provisioning status.
+      } @else {
+        @switch (operation.value()?.status) {
+          @case ('COMPLETED') {
+            Account provisioned. Check delivery below.
+          }
+          @case ('FAILED') {
+            Provisioning failed. Contact an administrator.
+          }
+          @case ('COMPENSATED') {
+            Provisioning was reversed.
+          }
+          @case ('RECOVERY_REQUIRED') {
+            Provisioning needs recovery.
+          }
+          @default {
+            Provisioning is in progress.
+          }
+        }
+      }
+      @if (canRead()) {
+        <button hlmBtn variant="link" (click)="operation.reload(); list.reload()">
+          Check status
+        </button>
+      }
+    </div>
+  }
+  @if (message()) {
+    <p role="status" class="mt-4 rounded-lg bg-muted p-3 text-sm">{{ message() }}</p>
+  }
+  @if (canRead()) {
+    <div class="my-5 flex flex-wrap gap-3">
+      <label class="relative min-w-44 flex-1">
+        <ng-icon name="lucideSearch" class="absolute top-2.5 left-3 text-muted-foreground" />
+        <input
+          hlmInput
+          class="w-full pl-10"
+          type="search"
+          #search
+          placeholder="Search invitations..."
+          aria-label="Search invitations"
+          (input)="query.set(search.value)"
+        />
+      </label>
+      <hlm-select [value]="deliveryFilter()" (valueChange)="deliveryFilter.set($event || '')">
+        <label for="invitation-status-filter" class="sr-only">Delivery status</label>
+        <hlm-select-trigger buttonId="invitation-status-filter" class="w-36">
+          <hlm-select-value placeholder="All deliveries" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-group>
+            <hlm-select-item value="">All deliveries</hlm-select-item>
+            <hlm-select-item value="PENDING">Pending</hlm-select-item>
+            <hlm-select-item value="SENT">Sent</hlm-select-item>
+            <hlm-select-item value="FAILED">Failed</hlm-select-item>
+          </hlm-select-group>
+        </hlm-select-content>
+      </hlm-select>
+      <button hlmBtn variant="outline" (click)="list.reload()" [disabled]="list.isLoading()">
+        Refresh
+      </button>
+    </div>
+    @if (list.error()) {
+      <p role="alert">Could not load invitations. Try refreshing the list.</p>
+    } @else if (list.isLoading()) {
+      <p role="status">Loading invitations…</p>
+    } @else if (results().length) {
+      <div class="overflow-x-auto rounded-xl border">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-muted text-muted-foreground">
+            <tr>
+              <th class="p-4">Name</th>
+              <th>Email</th>
+              <th>Roles</th>
+              <th>Delivery</th>
+              <th>Account</th>
+              <th><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of results(); track row.id) {
+              <tr class="border-t">
+                <td class="p-4 font-medium">{{ row.firstName }} {{ row.lastName }}</td>
+                <td class="pr-4">{{ row.email }}</td>
+                <td class="pr-4">{{ row.roles.join(', ') }}</td>
+                <td class="pr-4">
+                  <span
+                    class="rounded-full bg-muted px-3 py-1 text-xs font-semibold"
+                    [class.text-destructive]="row.deliveryStatus === 'FAILED'"
+                    [class.text-primary]="row.deliveryStatus === 'SENT'"
+                  >
+                    {{ deliveryLabels[row.deliveryStatus] }}
+                  </span>
+                </td>
+                <td class="pr-4">
+                  <span
+                    class="rounded-full bg-muted px-3 py-1 text-xs font-semibold capitalize"
+                    [class.text-primary]="row.accountStatus === 'active'"
+                    [class.text-destructive]="
+                      row.accountStatus === 'suspended' || row.accountStatus === 'deactivated'
+                    "
+                  >
+                    {{ row.accountStatus }}
+                  </span>
+                </td>
+                <td class="pr-3 text-right">
+                  @if (
+                    canResend() &&
+                    row.accountStatus === 'pending' &&
+                    row.deliveryStatus !== 'PENDING'
+                  ) {
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      [disabled]="!!busy()"
+                      (click)="resend(row)"
+                      [attr.aria-label]="'Resend to ' + row.email"
+                    >
+                      @if (busy() === row.id) {
+                        <hlm-spinner />
+                      }
+                      Resend
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="rounded-xl border py-14 text-center text-muted-foreground">
+        <ng-icon name="lucideMail" size="28" />
+        <p class="mt-2">
+          {{ query() || deliveryFilter() ? 'No matching invitations.' : 'No invitations yet.' }}
+        </p>
+      </div>
+    }
+  } @else {
+    <p class="mt-4">You do not have permission to view invitations.</p>
+  }
+</section>
