@@ -21,6 +21,11 @@ const workspaceRoutes: Routes = [
                 loadComponent: () => import('./pages/reference-data/reference-data').then(page => page.ReferenceData)
             },
             {
+                path: 'service-configuration',
+                title: 'Service configuration',
+                loadComponent: () => import('./pages/service-configuration/service-configuration').then(page => page.ServiceConfiguration)
+            },
+            {
                 path: 'follow-up',
                 title: 'Follow-up',
                 loadComponent: () => import('./pages/follow-up/follow-up').then(page => page.FollowUp)

@@ -1,0 +1,337 @@
+<section class="mx-auto max-w-6xl py-3 sm:py-6">
+  <h1 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">Service configuration</h1>
+  <p class="mt-1 text-muted-foreground">Manage fellowship service types, schedules and events.</p>
+  <hlm-tabs [tab]="active()" (tabActivated)="selectTab($event)" class="mt-6 min-w-0">
+    <div class="overflow-x-auto border-b">
+      <hlm-tabs-list variant="line" aria-label="Service configuration" class="gap-1 px-0">
+        @for (tab of tabs; track tab.key) {
+          <button
+            [hlmTabsTrigger]="tab.key"
+            class="cursor-pointer px-2 text-xs font-semibold after:bg-primary data-active:text-primary sm:px-4 sm:text-base"
+          >
+            <ng-icon [name]="tab.icon" size="20" class="hidden sm:block" />{{ tab.label }}
+          </button>
+        }
+      </hlm-tabs-list>
+    </div>
+    @for (tab of tabs; track tab.key) {
+      <div [hlmTabsContent]="tab.key" class="mt-5 min-w-0">
+        @if (tab.key === active()) {
+          <header class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                {{ tab.label }}
+              </h2>
+              <p class="mt-1 text-muted-foreground">{{ tab.description }}</p>
+            </div>
+            @if (can('create') && can('read') && types.hasValue()) {
+              <button
+                hlmBtn
+                [disabled]="saving() || (active() !== 'service-types' && !available().length)"
+                (click)="open(sheet)"
+              >
+                <ng-icon name="lucidePlus" /> Add {{ tab.singular }}
+              </button>
+            }
+          </header>
+          @if (notice()) {
+            <p class="mt-4 text-primary" role="status">{{ notice() }}</p>
+          }
+          @if (!can('read') || !can('read', 'service-types')) {
+            <p role="alert" class="mt-5">You do not have permission to view these records.</p>
+          } @else if (types.error() || current().error()) {
+            <div role="alert" class="mt-5 rounded-lg border p-5">
+              Could not load service configuration.
+              <button hlmBtn variant="link" (click)="retry()">Retry</button>
+            </div>
+          } @else if (types.isLoading() || current().isLoading()) {
+            <p role="status" class="mt-5 flex gap-2">
+              <hlm-spinner /> Loading {{ tab.label.toLowerCase() }}…
+            </p>
+          } @else {
+            <div
+              class="my-5 gap-3"
+              [class]="active() !== 'service-types' ? 'grid sm:grid-cols-7' : 'block'"
+            >
+              <label class="relative block sm:col-span-4"
+                ><ng-icon
+                  name="lucideSearch"
+                  class="absolute top-2.5 left-3 text-muted-foreground" />
+                <input
+                  hlmInput
+                  #search
+                  type="search"
+                  class="w-full pl-10"
+                  [value]="query()"
+                  [attr.aria-label]="'Search ' + tab.key"
+                  [placeholder]="
+                    'Search ' + (active() === 'service-types' ? 'service types' : active()) + '...'
+                  "
+                  (input)="query.set(search.value)"
+              /></label>
+              @if (active() !== 'service-types') {
+                <hlm-select
+                  class="sm:col-span-3"
+                  [itemToString]="typeLabel"
+                  [value]="filter()"
+                  (valueChange)="filter.set($event || '')"
+                >
+                  <label class="sr-only" for="type-filter">Filter by service type</label>
+                  <hlm-select-trigger class="w-full" buttonId="type-filter"
+                    ><hlm-select-value placeholder="All service types"
+                  /></hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    <hlm-select-item value="">All service types</hlm-select-item>
+                    @for (item of services(); track item.id) {
+                      <hlm-select-item [value]="item.id">{{ item.name }}</hlm-select-item>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+              }
+            </div>
+            @if (active() !== 'service-types' && !available().length) {
+              <p class="mb-4 rounded-lg bg-muted p-3">
+                Add an active service type first.
+                <button hlmBtn variant="link" (click)="selectTab('service-types')">
+                  Manage service types
+                </button>
+              </p>
+            }
+            @if (rows().length) {
+              <div hlmTableContainer class="rounded-lg border">
+                <table hlmTable>
+                  <caption hlmCaption class="sr-only">
+                    {{
+                      tab.label
+                    }}
+                  </caption>
+                  <thead hlmTHead class="bg-muted/60">
+                    <tr hlmTr>
+                      @for (col of tab.columns; track col) {
+                        <th hlmTh scope="col" class="px-4 font-semibold text-muted-foreground">
+                          {{ col }}
+                        </th>
+                      }
+                      <th hlmTh scope="col" class="px-4 font-semibold text-muted-foreground">
+                        Status
+                      </th>
+                      <th hlmTh scope="col" class="w-12"><span class="sr-only">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody hlmTBody>
+                    @for (row of rows(); track row.entry.id) {
+                      <tr hlmTr>
+                        @for (cell of row.cells; track $index) {
+                          <td hlmTd class="px-4 py-3 first:font-semibold">{{ cell }}</td>
+                        }
+                        <td hlmTd class="px-4">
+                          <span
+                            class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                            [class]="
+                              row.status === 'Active' || row.status === 'Open'
+                                ? 'bg-(--success-soft) text-(--success)'
+                                : row.status === 'Cancelled'
+                                  ? 'bg-destructive/10 text-destructive'
+                                  : 'bg-muted text-muted-foreground'
+                            "
+                            >{{ row.status }}</span
+                          >
+                        </td>
+                        <td hlmTd class="text-end">
+                          @if (row.actions.length) {
+                            <button
+                              hlmBtn
+                              variant="ghost"
+                              size="icon"
+                              [hlmDropdownMenuTrigger]="actions"
+                              [attr.aria-label]="'Actions for ' + row.cells[0]"
+                            >
+                              <ng-icon name="lucideEllipsisVertical" />
+                            </button>
+                            <ng-template #actions
+                              ><hlm-dropdown-menu>
+                                @for (action of row.actions; track action) {
+                                  <button
+                                    hlmDropdownMenuItem
+                                    [class.text-destructive]="
+                                      action === 'cancel' || action === 'discontinue'
+                                    "
+                                    (triggered)="open(sheet, action, row.entry)"
+                                  >
+                                    {{ labels[action] }} {{ tab.singular }}
+                                  </button>
+                                }
+                              </hlm-dropdown-menu></ng-template
+                            >
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="mt-4 text-sm text-muted-foreground">
+                Showing {{ rows().length }} {{ tab.singular }}{{ rows().length === 1 ? '' : 's' }}
+              </p>
+            } @else {
+              <p class="rounded-lg border p-8 text-center text-muted-foreground">
+                {{
+                  query() || filter()
+                    ? 'No matching records.'
+                    : 'No ' + tab.label.toLowerCase() + ' yet.'
+                }}
+              </p>
+            }
+          }
+        }
+      </div>
+    }
+  </hlm-tabs>
+</section>
+
+<hlm-sheet #sheet="hlmSheet" side="right">
+  <hlm-sheet-content
+    *hlmSheetPortal
+    class="overflow-y-auto p-6 data-[side=right]:w-full sm:max-w-md"
+  >
+    <hlm-sheet-header class="p-0 pr-8">
+      <h2 hlmSheetTitle class="font-display text-2xl font-bold">{{ title() }}</h2>
+      <p hlmSheetDescription>
+        @if (destructive()) {
+          {{ form.controls.name.value }} ·
+          @if (action() === 'cancel') {
+            This occurrence will be cancelled. Other dates will stay unchanged.
+          } @else if (active() === 'schedules') {
+            Untouched future occurrences from this schedule will be withdrawn.
+          } @else {
+            New scheduling will stop. Existing occurrences will remain on the calendar.
+          }
+        } @else if (active() === 'service-types') {
+          Define a category of fellowship gatherings.
+        } @else {
+          All times are in Lagos.
+          {{
+            action() === 'revise'
+              ? 'Changes apply from the new effective date.'
+              : active() === 'occurrences'
+                ? 'This change applies to one gathering only.'
+                : ''
+          }}
+        }
+      </p>
+    </hlm-sheet-header>
+    <form
+      [formGroup]="form"
+      (ngSubmit)="save(sheet)"
+      class="mt-4 flex flex-1 flex-col gap-5 text-sm"
+    >
+      @if (action() === 'cancel') {
+        <label class="grid gap-2"
+          >Cancellation reason<input hlmInput formControlName="reason" maxlength="500" required
+        /></label>
+      } @else if (!destructive()) {
+        @if (active() === 'service-types') {
+          <label class="grid gap-2"
+            >Service type name<input hlmInput formControlName="name" maxlength="120" required
+          /></label>
+          @if (!editing()) {
+            <label class="grid gap-2"
+              >Permanent code<input
+                hlmInput
+                formControlName="code"
+                placeholder="sunday-service"
+                maxlength="64"
+                required
+            /></label>
+          }
+          <label class="grid gap-2"
+            >Description (optional)<input hlmInput formControlName="description" maxlength="500"
+          /></label>
+        } @else {
+          @if (!editing()) {
+            <div class="grid gap-2">
+              <label for="service-type">Service type</label>
+              <hlm-select formControlName="serviceTypeId" [itemToString]="typeLabel">
+                <hlm-select-trigger buttonId="service-type" class="w-full"
+                  ><hlm-select-value placeholder="Choose a service type"
+                /></hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  @for (item of available(); track item.id) {
+                    <hlm-select-item [value]="item.id">{{ item.name }}</hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+            </div>
+            @if (active() === 'occurrences') {
+              <label class="grid gap-2"
+                >Event name (optional)<input hlmInput formControlName="name" maxlength="120"
+              /></label>
+            }
+          } @else {
+            <p class="font-semibold">{{ form.controls.name.value }}</p>
+          }
+          @if (active() === 'schedules') {
+            <div class="grid gap-2">
+              <label for="weekday">Day</label>
+              <hlm-select formControlName="weekday" [itemToString]="dayLabel">
+                <hlm-select-trigger buttonId="weekday" class="w-full"
+                  ><hlm-select-value placeholder="Choose a weekday"
+                /></hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  @for (day of weekdays; track day) {
+                    <hlm-select-item [value]="($index + 1).toString()">{{ day }}</hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+            </div>
+          }
+          <label class="grid gap-2"
+            >{{ active() === 'schedules' ? 'Effective from' : 'Start date'
+            }}<input hlmInput type="date" formControlName="date" required
+          /></label>
+          @if (active() === 'occurrences') {
+            <label class="grid gap-2"
+              >End date (defaults to start date)<input
+                hlmInput
+                type="date"
+                formControlName="endDate"
+            /></label>
+          }
+          <div class="grid grid-cols-2 gap-3">
+            <label class="grid gap-2"
+              >Start time<input hlmInput type="time" formControlName="startTime" required
+            /></label>
+            <label class="grid gap-2"
+              >End time<input hlmInput type="time" formControlName="endTime" required
+            /></label>
+          </div>
+        }
+      }
+      @if (error()) {
+        <p role="alert" class="text-destructive">{{ error() }}</p>
+      }
+      <hlm-sheet-footer class="flex-row justify-end px-0">
+        <button
+          type="button"
+          hlmBtn
+          variant="outline"
+          [disabled]="saving()"
+          (click)="sheet.close()"
+        >
+          {{ destructive() ? 'Go back' : 'Cancel' }}
+        </button>
+        <button
+          hlmBtn
+          [variant]="destructive() ? 'destructive' : 'default'"
+          type="submit"
+          [disabled]="saving()"
+        >
+          @if (saving()) {
+            <hlm-spinner />
+          }
+          {{ title() }}
+        </button>
+      </hlm-sheet-footer>
+    </form>
+  </hlm-sheet-content>
+</hlm-sheet>

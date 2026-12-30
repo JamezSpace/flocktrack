@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { CanActivateChildFn, Router, type IsActiveMatchOptions } from '@angular/router';
 import {
   lucideCalendar,
+  lucideCalendarClock,
   lucideDatabase,
   lucideHeartHandshake,
   lucideHouse,
@@ -16,6 +17,7 @@ import { AuthService } from '../../platform/identity/services/auth/auth.service'
 const workspaceIcons = {
   lucideHouse,
   lucideCalendar,
+  lucideCalendarClock,
   lucideHeartHandshake,
   lucideUsers,
   lucideMail,
@@ -66,6 +68,13 @@ const workspaceNavigation = [
     label: 'Reference data',
     icon: 'lucideDatabase',
     route: '/workspace/reference-data',
+    roles: ['admin'],
+    group: 'System configuration',
+  },
+  {
+    label: 'Service configuration',
+    icon: 'lucideCalendarClock',
+    route: '/workspace/service-configuration',
     roles: ['admin'],
     group: 'System configuration',
   },
