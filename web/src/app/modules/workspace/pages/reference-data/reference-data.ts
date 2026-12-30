@@ -23,23 +23,8 @@ import { ApiClient } from '../../../../core/api/api-client';
 import { AuthStateEnum } from '../../../../platform/identity/enums/authState.enum';
 import { AuthService } from '../../../../platform/identity/services/auth/auth.service';
 
-interface NamedRecord {
-  id: string;
-  name: string;
-  isActive: boolean;
-}
-interface Department extends NamedRecord {
-  facultyId: string;
-  programmeDurationYears: number;
-}
-interface Hall extends NamedRecord {
-  residenceType: 'PUBLIC_HALL' | 'PRIVATE_HALL';
-}
-interface Directory {
-  faculties: NamedRecord[];
-  departments: Department[];
-  halls: Hall[];
-}
+import type { Directory, NamedRecord, Department, Hall } from './reference-data.model';
+
 type Entry = NamedRecord | Department | Hall;
 const endpoint = '/api/people/reference-data';
 const tabs = [
