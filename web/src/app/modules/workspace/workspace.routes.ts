@@ -18,7 +18,7 @@ const workspaceRoutes: Routes = [
             {
                 path: 'reference-data',
                 title: 'Reference data',
-                component: Home
+                loadComponent: () => import('./pages/reference-data/reference-data').then(page => page.ReferenceData)
             },
             {
                 path: 'follow-up',

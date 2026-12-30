@@ -1,0 +1,320 @@
+<section class="mx-auto max-w-6xl py-3 sm:py-6">
+  <h1 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">Reference data</h1>
+  <p class="mt-2 text-muted-foreground">Manage academic and residence reference records.</p>
+
+  @if (!canRead()) {
+    <p role="alert" class="mt-6">You do not have permission to view reference data.</p>
+  } @else {
+    <hlm-tabs [tab]="active()" (tabActivated)="selectTab($event)" class="mt-6">
+      <div class="border-b">
+        <hlm-tabs-list
+          variant="line"
+          aria-label="Reference data"
+          class="w-full gap-0 px-0 sm:w-auto sm:gap-2"
+        >
+          @for (tab of tabs; track tab.key) {
+            <button
+              [hlmTabsTrigger]="tab.key"
+              class="cursor-pointer px-1 text-xs font-semibold data-active:text-primary after:bg-primary sm:px-4 sm:text-base"
+            >
+              <ng-icon [name]="tab.icon" class="hidden sm:block" size="20" />{{ tab.label }}
+            </button>
+          }
+        </hlm-tabs-list>
+      </div>
+      @for (tab of tabs; track tab.key) {
+        <div [hlmTabsContent]="tab.key" class="mt-5">
+          @if (active() === tab.key) {
+            <header class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 class="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                  {{ tab.label }}
+                </h2>
+                <p class="mt-1 text-sm text-muted-foreground sm:text-base">{{ tab.description }}</p>
+              </div>
+              @if (canManage() && directory()) {
+                <button
+                  hlmBtn
+                  (click)="open(sheet)"
+                  [disabled]="saving() || (tab.key === 'departments' && !available().length)"
+                >
+                  <ng-icon name="lucidePlus" /> Add {{ tab.singular.toLowerCase() }}
+                </button>
+              }
+            </header>
+            @if (notice()) {
+              <p role="status" class="mt-4 text-sm text-primary">{{ notice() }}</p>
+            }
+            @if (data.error()) {
+              <div class="mt-6 rounded-xl border p-6 text-center" role="alert">
+                Could not load reference data.
+                <button hlmBtn variant="link" (click)="data.reload()">Retry</button>
+              </div>
+            } @else if (data.isLoading()) {
+              <p role="status" class="mt-6 flex items-center gap-2">
+                <hlm-spinner /> Loading records…
+              </p>
+            } @else {
+              <div class="my-5 flex flex-col gap-3 sm:flex-row">
+                <label class="relative flex-1">
+                  <ng-icon
+                    name="lucideSearch"
+                    class="absolute top-2.5 left-3 text-muted-foreground"
+                  />
+                  <input
+                    hlmInput
+                    #search
+                    type="search"
+                    class="w-full pl-10"
+                    [value]="query()"
+                    [attr.aria-label]="'Search ' + tab.label.toLowerCase()"
+                    [placeholder]="'Search ' + tab.label.toLowerCase() + '...'"
+                    (input)="query.set(search.value); page.set(0)"
+                  />
+                </label>
+                @if (tab.key === 'departments') {
+                  <hlm-select
+                    [itemToString]="facultyLabel"
+                    [value]="faculty()"
+                    (valueChange)="faculty.set($event || ''); page.set(0)"
+                  >
+                    <label for="faculty-filter" class="sr-only">Filter by faculty</label>
+                    <hlm-select-trigger buttonId="faculty-filter" class="w-full sm:w-56">
+                      <hlm-select-value placeholder="All faculties" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="">All faculties</hlm-select-item>
+                      @for (item of faculties(); track item.id) {
+                        <hlm-select-item [value]="item.id">{{ item.name }}</hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                }
+              </div>
+              @if (tab.key === 'departments' && !available().length && canManage()) {
+                <p class="mb-4 rounded-lg bg-muted p-3 text-sm">
+                  Departments require an active faculty.
+                  <button hlmBtn variant="link" (click)="selectTab('faculties')">
+                    Manage faculties
+                  </button>
+                </p>
+              }
+              @if (rows().length) {
+                <div class="overflow-x-auto rounded-xl border">
+                  <table class="w-full text-left text-sm">
+                    <thead class="bg-muted/60 text-muted-foreground">
+                      <tr>
+                        <th class="p-4">{{ tab.singular }}</th>
+                        @switch (tab.key) {
+                          @case ('departments') {
+                            <th class="px-3">Faculty</th>
+                            <th class="px-3">Programme duration</th>
+                          }
+                          @case ('faculties') {
+                            <th class="px-3">Departments</th>
+                          }
+                          @case ('halls') {
+                            <th class="px-3">Residence type</th>
+                          }
+                        }
+                        @if (canManage()) {
+                          <th class="w-14"><span class="sr-only">Actions</span></th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of rows(); track row.id) {
+                        <tr class="border-t hover:bg-muted/30">
+                          <th scope="row" class="px-4 py-3 font-medium">
+                            {{ row.name }}
+                            @if (!row.isActive) {
+                              <span class="text-xs text-muted-foreground"> (Inactive)</span>
+                            }
+                          </th>
+                          @if ('facultyId' in row) {
+                            <td class="px-3">{{ facultyNames().get(row.facultyId) }}</td>
+                            <td class="px-3">
+                              {{ row.programmeDurationYears }}
+                              {{ row.programmeDurationYears === 1 ? 'year' : 'years' }}
+                            </td>
+                          } @else if ('residenceType' in row) {
+                            <td class="px-3">{{ hallTypes[row.residenceType] }}</td>
+                          } @else {
+                            <td class="px-3">{{ counts().get(row.id) ?? 0 }}</td>
+                          }
+                          @if (canManage()) {
+                            <td class="pr-3 text-right">
+                              <button
+                                hlmBtn
+                                variant="ghost"
+                                size="icon"
+                                [hlmDropdownMenuTrigger]="actions"
+                                [attr.aria-label]="'Actions for ' + row.name"
+                              >
+                                <ng-icon name="lucideEllipsisVertical" />
+                              </button>
+                              <ng-template #actions>
+                                <hlm-dropdown-menu class="w-40">
+                                  <button hlmDropdownMenuItem (triggered)="open(sheet, row)">
+                                    <ng-icon name="lucidePencil" /> Edit
+                                  </button>
+                                </hlm-dropdown-menu>
+                              </ng-template>
+                            </td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <footer
+                  class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+                >
+                  Showing {{ start() + 1 }}–{{ start() + rows().length }} of {{ matches().length }}
+                  {{ tab.label.toLowerCase() }}
+                  @if (matches().length > pageSize) {
+                    <div class="flex gap-2">
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        [disabled]="!page()"
+                        (click)="page.set(page() - 1)"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        [disabled]="start() + pageSize >= matches().length"
+                        (click)="page.set(page() + 1)"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  }
+                </footer>
+              } @else {
+                <p class="rounded-xl border py-12 text-center text-muted-foreground">
+                  {{
+                    query() || faculty()
+                      ? 'No matching records.'
+                      : 'No ' + tab.label.toLowerCase() + ' yet.'
+                  }}
+                </p>
+              }
+            }
+          }
+        </div>
+      }
+    </hlm-tabs>
+  }
+</section>
+
+<hlm-sheet #sheet="hlmSheet" side="right">
+  <hlm-sheet-content
+    *hlmSheetPortal
+    class="overflow-y-auto p-6 data-[side=right]:w-full sm:max-w-md"
+  >
+    <hlm-sheet-header class="p-0 pr-8">
+      <h2 hlmSheetTitle class="font-display text-2xl font-bold">
+        {{ editing() ? 'Edit' : 'Add' }}
+        @switch (active()) {
+          @case ('faculties') {
+            faculty
+          }
+          @case ('departments') {
+            department
+          }
+          @case ('halls') {
+            residence hall
+          }
+        }
+      </h2>
+      <p hlmSheetDescription>These details are shared across the People module.</p>
+    </hlm-sheet-header>
+    <form
+      [formGroup]="form"
+      (ngSubmit)="save(sheet)"
+      class="mt-4 flex flex-1 flex-col gap-5 text-sm"
+    >
+      <label class="grid gap-2 font-medium"
+        >Name
+        <input hlmInput formControlName="name" placeholder="Enter name" autocomplete="off" />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <span class="text-destructive">Enter a name.</span>
+        }
+      </label>
+      @if (active() === 'departments') {
+        <div class="grid gap-2">
+          <label for="department-faculty" class="font-medium">Faculty</label>
+          <hlm-select formControlName="facultyId" [itemToString]="facultyLabel">
+            <hlm-select-trigger buttonId="department-faculty" class="w-full"
+              ><hlm-select-value placeholder="Choose a faculty"
+            /></hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (item of available(); track item.id) {
+                <hlm-select-item [value]="item.id">{{ item.name }}</hlm-select-item>
+              }
+            </hlm-select-content>
+          </hlm-select>
+          @if (form.controls.facultyId.touched && form.controls.facultyId.invalid) {
+            <p class="text-destructive">Choose an active faculty.</p>
+          }
+        </div>
+        <label class="grid gap-2 font-medium"
+          >Programme duration (years)
+          <input
+            hlmInput
+            type="number"
+            min="1"
+            step="1"
+            formControlName="programmeDurationYears"
+            placeholder="e.g. 4"
+          />
+          @if (
+            form.controls.programmeDurationYears.touched &&
+            form.controls.programmeDurationYears.invalid
+          ) {
+            <span class="text-destructive">Enter a positive whole number of years.</span>
+          }
+        </label>
+      } @else if (active() === 'halls') {
+        <div class="grid gap-2">
+          <label for="hall-type" class="font-medium">Residence type</label>
+          <hlm-select formControlName="residenceType" [itemToString]="residenceLabel">
+            <hlm-select-trigger buttonId="hall-type" class="w-full"
+              ><hlm-select-value placeholder="Choose a residence type"
+            /></hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              <hlm-select-item value="PUBLIC_HALL">Public hall</hlm-select-item>
+              <hlm-select-item value="PRIVATE_HALL">Private hall</hlm-select-item>
+            </hlm-select-content>
+          </hlm-select>
+          @if (form.controls.residenceType.touched && form.controls.residenceType.invalid) {
+            <p class="text-destructive">Choose a residence type.</p>
+          }
+        </div>
+      }
+      @if (error()) {
+        <p role="alert" class="text-destructive">{{ error() }}</p>
+      }
+      <hlm-sheet-footer class="mt-auto flex-row justify-end border-t px-0 pt-4">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          [disabled]="saving()"
+          (click)="sheet.close()"
+        >
+          Cancel
+        </button>
+        <button hlmBtn [disabled]="saving()" type="submit">
+          @if (saving()) {
+            <hlm-spinner />
+          }
+          Save
+        </button>
+      </hlm-sheet-footer>
+    </form>
+  </hlm-sheet-content>
+</hlm-sheet>
