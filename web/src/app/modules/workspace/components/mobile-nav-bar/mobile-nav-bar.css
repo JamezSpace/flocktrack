@@ -13,8 +13,26 @@ nav {
   box-shadow: var(--nav-shadow);
 }
 
+nav:has(a:nth-child(6)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 1.5rem;
+}
+
+nav:has(a:nth-child(7)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 380px) {
+  nav {
+    gap: 2px;
+  }
+}
+
 a {
   width: 100%;
+  min-width: 0;
+  white-space: nowrap;
   padding: 4px;
   display: flex;
   flex-direction: column;

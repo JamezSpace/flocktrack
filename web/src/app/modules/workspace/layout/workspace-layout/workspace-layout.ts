@@ -1,6 +1,6 @@
 import { MobileHeader } from '../../components/mobile-header/mobile-header';
 import { MobileBottomNavComponent } from '../../components/mobile-nav-bar/mobile-nav-bar';
-import { workspaceIcons, workspaceNavigation } from '../../workspace-navigation';
+import { workspaceIcons, WorkspaceNavigation } from '../../workspace-navigation';
 import { environment } from '../../../../../environments/environment';
 import { AuthStateEnum } from '../../../../platform/identity/enums/authState.enum';
 import { AuthService } from '../../../../platform/identity/services/auth/auth.service';
@@ -57,23 +57,23 @@ export class WorkspaceLayout {
   private readonly router = inject(Router);
   readonly signingOut = signal(false);
   readonly signOutError = signal('');
-  readonly navItems = workspaceNavigation;
+  readonly navigation = inject(WorkspaceNavigation);
   readonly hlmH3 = hlmH3;
 
   readonly account = computed(() => {
     const state = this.auth.state();
 
     if (state.status === AuthStateEnum.READY) {
-      const { firstName, lastName, email } = state.identity;
+      const { firstName, lastName, email, roles } = state.identity;
       return {
         name: [firstName.trim(), lastName.trim()].join(' ').trim(),
         initials: (firstName.trim().charAt(0) + lastName.trim().charAt(0)).toUpperCase(),
-        email,
+        subtitle: roles.map(role => role.name).join(', ') || email,
       };
     }
 
     if (environment.bypassAuth && state.status === AuthStateEnum.UNAUTHENTICATED) {
-      return { name: 'James Samuel', initials: 'RG', email: 'james.samuel@example.com' };
+      return { name: 'James Samuel', initials: 'RG', subtitle: 'james.samuel@example.com' };
     }
 
     return null;

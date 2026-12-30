@@ -1,7 +1,9 @@
 <hlm-sidebar-wrapper [class]="sidebar.isMobile() ? 'flex flex-col' : 'flex gap-3.5'">
     @if (sidebar.isMobile()) {
     <app-mobile-header [accountMenu]="options" [initials]="account()?.initials" />
-    <app-mobile-nav-bar />
+    @if (navigation.items().length) {
+        <app-mobile-nav-bar [items]="navigation.items()" />
+    }
     } @else {
     <hlm-sidebar id="workspace-sidebar" collapsible="icon">
         <button type="button" aria-controls="workspace-sidebar"
@@ -23,11 +25,12 @@
         <hlm-separator />
 
         <hlm-sidebar-content>
+            @for (group of navigation.groups(); track group.label) {
             <hlm-sidebar-group>
-                <div hlmSidebarGroupLabel>Basic</div>
+                <div hlmSidebarGroupLabel class="capitalize">{{ group.label }}</div>
                 <div hlmSidebarGroupContent>
                     <ul hlmSidebarMenu>
-                        @for (navItem of navItems; track navItem.route) {
+                        @for (navItem of group.items; track navItem.route) {
                         <li hlmSidebarMenuItem class="mb-0.5">
                             <a hlmSidebarMenuButton [attr.title]="navItem.label" [routerLink]="navItem.route" routerLinkActive
                                 #activeLink="routerLinkActive" [isActive]="activeLink.isActive"
@@ -41,6 +44,7 @@
                     </ul>
                 </div>
             </hlm-sidebar-group>
+            }
         </hlm-sidebar-content>
 
         @if (account(); as user) {
@@ -56,7 +60,7 @@
 
                         <article class="min-w-0 text-left group-data-[collapsible=icon]:hidden">
                             <p class="text-[13px] capitalize truncate">{{ user.name }}</p>
-                            <p class="text-xs text-muted-foreground truncate" [title]="user.email">{{ user.email }}</p>
+                            <p class="text-xs text-muted-foreground truncate" [title]="user.subtitle">{{ user.subtitle }}</p>
                         </article>
                     </section>
 

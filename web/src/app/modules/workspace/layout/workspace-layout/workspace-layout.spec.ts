@@ -39,14 +39,16 @@ describe('WorkspaceLayout', () => {
       status: AuthStateEnum.READY,
       identity: {
         id: '1', firebaseUid: 'uid', firstName: 'Ada', lastName: 'Bello',
-        email: 'ada@example.org', permissions: [],
+        email: 'ada@example.org', permissions: [], roles: [{ id: '2', code: 'admin', name: 'Administrator' }],
       },
     });
     await fixture.whenStable();
     const footer = fixture.nativeElement.querySelector('hlm-sidebar-footer');
     expect(footer.textContent).toContain('Ada Bello');
     expect(footer.textContent).toContain('AB');
-    expect(footer.textContent).toContain('ada@example.org');
+    expect(footer.textContent).toContain('Administrator');
+    expect(fixture.nativeElement.textContent).toContain('Invitations');
+    expect(fixture.nativeElement.textContent).not.toContain('Check-in');
     expect(footer.textContent).not.toContain('james.samuel@example.com');
   });
 
@@ -99,6 +101,7 @@ describe('WorkspaceLayout', () => {
   });
 
   it('opens the service register within the workspace from View all', async () => {
+    environment.bypassAuth = true;
     const harness = await RouterTestingHarness.create('/workspace/attendance');
     await harness.fixture.whenStable();
 

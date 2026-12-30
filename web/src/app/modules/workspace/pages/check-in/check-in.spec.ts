@@ -3,23 +3,42 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { workspaceRoutes } from '../../workspace.routes';
 import { AttendanceService } from '../attendance/services/attendance.service';
-import { CheckIn } from './check-in';
+import { AuthService } from '../../../../platform/identity/services/auth/auth.service';
+import { AuthStateEnum } from '../../../../platform/identity/enums/authState.enum';
+import { stubLayoutApis } from '../../testing/stub-layout-apis';
 
 describe('CheckIn', () => {
+  stubLayoutApis();
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: 'workspace', children: workspaceRoutes }])],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            state: () => ({
+              status: AuthStateEnum.READY,
+              identity: {
+                firstName: 'Test',
+                lastName: 'User',
+                roles: [{ code: 'check_in_operator', name: 'Check-in Operator' }],
+              },
+            }),
+          },
+        },
+        provideRouter([{ path: 'workspace', children: workspaceRoutes }]),
+      ],
     });
   });
 
-  it('opens without workspace navigation and prepares for the next check-in', async () => {
+  it('opens with operator navigation and prepares for the next check-in', async () => {
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/workspace/check-in', CheckIn);
+    await harness.navigateByUrl('/workspace/check-in');
     const page = harness.routeNativeElement!;
     const input = page.querySelector('input')!;
     const attendance = TestBed.inject(AttendanceService);
     const before = attendance.activeService().checkedIn;
-    expect(page.querySelector('nav, app-mobile-nav-bar, hlm-sidebar')).toBeNull();
+    expect(page.querySelector('hlm-sidebar')?.textContent).toContain('Check-in');
+    expect(page.querySelector('hlm-sidebar')?.textContent).not.toContain('Attendance');
     expect(page.textContent).toContain(attendance.activeService().name);
     const search = (value: string) => {
       input.value = value;
@@ -33,13 +52,13 @@ describe('CheckIn', () => {
     harness.detectChanges();
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
-    expect(page.querySelector('ul')).toBeNull();
+    expect(page.querySelector('app-check-in ul')).toBeNull();
     expect(page.querySelector('[role="status"]')?.textContent).toContain(
       'Samuel Mensah checked in',
     );
     search('FVCU-1041');
-    expect(page.querySelector('li')?.textContent).toContain('Checked in');
-    expect(page.querySelector('li button')).toBeNull();
+    expect(page.querySelector('app-check-in li')?.textContent).toContain('Checked in');
+    expect(page.querySelector('app-check-in li button')).toBeNull();
     expect(page.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
     expect(attendance.activeService().checkedIn).toBe(before + 1);
     search('no match');

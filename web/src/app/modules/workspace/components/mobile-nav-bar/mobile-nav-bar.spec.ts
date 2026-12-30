@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { navigationFor } from '../../workspace-navigation';
 import { MobileBottomNavComponent } from './mobile-nav-bar';
 
 describe('MobileBottomNavComponent', () => {
@@ -9,6 +10,7 @@ describe('MobileBottomNavComponent', () => {
       providers: [provideRouter([{ path: '**', children: [] }])],
     });
     const fixture = TestBed.createComponent(MobileBottomNavComponent);
+    fixture.componentRef.setInput('items', navigationFor(['attendance_manager', 'check_in_operator']));
     fixture.detectChanges();
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/workspace/attendance/services/123/check-ins?filter=all');
@@ -17,7 +19,7 @@ describe('MobileBottomNavComponent', () => {
     const nav: HTMLElement = fixture.nativeElement;
     const links = nav.querySelectorAll('a');
     expect(Array.from(links, (link) => link.textContent?.trim())).toEqual([
-      'Home',
+      'Overview',
       'Attendance',
       'Check-in',
       'People',

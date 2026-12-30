@@ -8,9 +8,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideCheck, lucideSearch, lucideX } from '@ng-icons/lucide';
+import { lucideCheck, lucideSearch, lucideX } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { AttendanceService, memberInitials } from '../attendance/services/attendance.service';
 import type { PeopleMember } from '../people/models/people-member.model';
@@ -18,11 +17,11 @@ import { PeopleService } from '../people/services/people.service';
 
 @Component({
   selector: 'app-check-in',
-  imports: [HlmButtonImports, NgIcon, RouterLink],
+  imports: [HlmButtonImports, NgIcon],
   templateUrl: './check-in.html',
   styleUrl: './check-in.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  viewProviders: [provideIcons({ lucideArrowLeft, lucideCheck, lucideSearch, lucideX })],
+  viewProviders: [provideIcons({ lucideCheck, lucideSearch, lucideX })],
 })
 export class CheckIn {
   private readonly attendance = inject(AttendanceService);

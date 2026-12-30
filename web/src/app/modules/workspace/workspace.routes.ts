@@ -3,17 +3,32 @@ import { Home } from "./pages/home/home";
 
 const workspaceRoutes: Routes = [
     {
-        path: 'check-in',
-        title: 'Check-in Members',
-        loadComponent: () => import('./pages/check-in/check-in').then(page => page.CheckIn)
-    },
-    {
         path: '',
         loadComponent: () => import('./layout/workspace-layout/workspace-layout').then(m => m.WorkspaceLayout),
         children: [
             {
                 path: '',
-                loadComponent: () => import('./layout/workspace-layout/workspace-layout').then(page => Home)
+                component: Home
+            },
+            {
+                path: 'invitations',
+                title: 'Invitations',
+                loadComponent: () => import('./pages/invitations/invitations').then(page => page.Invitations)
+            },
+            {
+                path: 'reference-data',
+                title: 'Reference data',
+                component: Home
+            },
+            {
+                path: 'follow-up',
+                title: 'Follow-up',
+                component: Home
+            },
+            {
+                path: 'check-in',
+                title: 'Check-in Members',
+                loadComponent: () => import('./pages/check-in/check-in').then(page => page.CheckIn)
             },
             {
                 path: 'attendance/services/:serviceId/check-ins',

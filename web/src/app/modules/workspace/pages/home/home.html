@@ -1,1 +1,8 @@
-<h2 [class]="hlmH2">Home</h2>
+@if (navigation.items().length) {
+  <h2 [class]="hlmH2">{{ title }}</h2>
+  @if (title !== 'Overview') {
+    <p class="mt-2 text-muted-foreground">This section is not available yet.</p>
+  }
+} @else {
+  <p role="status">No workspace pages are assigned to this account. Contact your administrator.</p>
+}

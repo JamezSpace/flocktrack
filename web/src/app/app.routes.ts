@@ -1,3 +1,4 @@
+import { workspaceGuard } from './modules/workspace/workspace-navigation';
 import { Routes } from '@angular/router';
 import { authenticatedGuard } from './core/guard/authenticated.guard';
 import { guestGuard } from './core/guard/guest.guard';
@@ -22,6 +23,7 @@ const appRoutes: Routes = [
   },
   {
     path: 'workspace',
+    canActivateChild: [workspaceGuard],
     canActivate: [environment.bypassAuth ? () => true : authenticatedGuard],
     loadChildren: () =>
       import('./modules/workspace/workspace.routes').then(m => m.workspaceRoutes)

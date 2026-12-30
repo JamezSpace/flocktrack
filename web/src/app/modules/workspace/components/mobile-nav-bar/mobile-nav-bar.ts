@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideUserRoundCheck } from '@ng-icons/lucide';
-import { workspaceIcons, workspaceNavigation } from '../../workspace-navigation';
+import { workspaceIcons, navigationFor } from '../../workspace-navigation';
 
 @Component({
   imports: [RouterLink, RouterLinkActive, NgIcon],
@@ -10,8 +9,8 @@ import { workspaceIcons, workspaceNavigation } from '../../workspace-navigation'
   styleUrl: './mobile-nav-bar.css',
   templateUrl: './mobile-nav-bar.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  viewProviders: [provideIcons({ ...workspaceIcons, lucideUserRoundCheck })],
+  viewProviders: [provideIcons(workspaceIcons)],
 })
 export class MobileBottomNavComponent {
-  protected readonly items = workspaceNavigation;
+  readonly items = input.required<ReturnType<typeof navigationFor>>();
 }

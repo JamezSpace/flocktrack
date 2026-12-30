@@ -6,3 +6,7 @@
 main.with-bottom-nav {
   padding-bottom: calc(var(--nav-height) + var(--nav-bottom) + 1rem);
 }
+
+:host:has(app-mobile-nav-bar a:nth-child(6)) {
+  --nav-height: 8rem;
+}
