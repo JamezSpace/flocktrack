@@ -1,3 +1,6 @@
+import type ServiceConfigurationService from "../application/service-configuration.service.ts";
+import configurationRoutes from "./service-configuration.routes.ts";
+import { ConfigurationConflict, ConfigurationNotFound, InvalidConfiguration } from "../domain/service.errors.ts";
 import type { FastifyPluginAsync } from "fastify";
 import Type, { type Static } from "typebox";
 import { mapIdentityError } from "../../identity/presentation/identity.error-mapper.ts";
@@ -17,7 +20,12 @@ const existing = Type.Object({
 const search = Type.Object({ query: Type.String({ minLength: 1, maxLength: 200 }) });
 const resolution = Type.Object({ provisionalId: uuid, personId: uuid });
 
-const attendanceRoutes: FastifyPluginAsync<{ service: AttendanceService }> = async (app, { service }) => {
+interface AttendanceOptions {
+    service: AttendanceService;
+    configuration: ServiceConfigurationService;
+}
+
+const attendanceRoutes: FastifyPluginAsync<AttendanceOptions> = async (app, { service, configuration }) => {
     app.addHook("onRequest", app.authenticate);
     app.addHook("onRequest", async (request, reply) => {
         reply.header("Cache-Control", "no-store");
@@ -25,6 +33,12 @@ const attendanceRoutes: FastifyPluginAsync<{ service: AttendanceService }> = asy
     });
 
     app.setErrorHandler((error, request, reply) => {
+        if (error instanceof ConfigurationNotFound)
+            return reply.code(404).send({ code: "CONFIGURATION_NOT_FOUND" });
+        if (error instanceof InvalidConfiguration)
+            return reply.code(400).send({ code: "INVALID_CONFIGURATION", message: error.message });
+        if (error instanceof ConfigurationConflict)
+            return reply.code(409).send({ code: "CONFIGURATION_CONFLICT", message: error.message });
         if (error instanceof AttendanceConflict)
             return reply.code(409).send({ code: "CHECK_IN_CONFLICT", message: error.message });
         if (error instanceof InvalidCheckIn || error instanceof PersonInvariantError)
@@ -34,26 +48,52 @@ const attendanceRoutes: FastifyPluginAsync<{ service: AttendanceService }> = asy
         return mapIdentityError(error, request, reply);
     });
 
-    // Keep phone numbers out of URL logs.
-    app.post<{ Body: Static<typeof search> }>("/search", { schema: { body: search } },
-        request => service.search(request.principal!.uid, request.body.query));
+    app.register(configurationRoutes, { service: configuration });
 
-    app.post<{ Body: Static<typeof quick> }>("/quick-check-ins", { schema: { body: quick } },
+    const context = Type.Object({ occurrenceId: Type.Optional(uuid) });
+    const occurrence = Type.Object({ id: uuid });
+    const delegation = Type.Object({ id: uuid, operatorId: uuid });
+    app.get("/sessions", request => service.sessions(request.principal!.uid));
+    app.get("/current", request => service.current(request.principal!.uid));
+    for (const action of ["open", "close"] as const) {
+        app.post<{ Params: Static<typeof occurrence> }>(`/occurrences/:id/${action}`,
+            { schema: { params: occurrence } }, async (request, reply) => {
+                await service.transition(request.principal!.uid, request.params.id, action);
+                return reply.code(204).send();
+            });
+    }
+    for (const method of ["PUT", "DELETE"] as const) {
+        app.route<{ Params: Static<typeof delegation> }>({
+            method, url: "/occurrences/:id/delegations/:operatorId",
+            schema: { params: delegation },
+            handler: async (request, reply) => {
+                await service.delegate(request.principal!.uid, request.params.id, request.params.operatorId, method === "PUT");
+                return reply.code(204).send();
+            }
+        });
+    }
+
+    // Keep phone numbers out of URL logs.
+    app.post<{ Querystring: Static<typeof context>; Body: Static<typeof search> }>("/search", { schema: { querystring: context, body: search } },
+        request => service.search(request.principal!.uid, request.body.query, request.query.occurrenceId));
+
+    app.post<{ Querystring: Static<typeof context>; Body: Static<typeof quick> }>("/quick-check-ins", { schema: { querystring: context, body: quick } },
         async (request, reply) => {
             const { firstName, middleName, lastName, phoneNumber } = request.body;
             const id = await service.quickCheckIn(request.principal!.uid, {
                 firstName: firstName ?? null, middleName: middleName ?? null, lastName: lastName ?? null, phoneNumber
-            });
+            }, request.query.occurrenceId);
             return reply.code(201).send({ id });
         });
 
-    app.post<{ Body: Static<typeof existing> }>("/check-ins", { schema: { body: existing } },
+    app.post<{ Querystring: Static<typeof context>; Body: Static<typeof existing> }>("/check-ins", { schema: { querystring: context, body: existing } },
         async (request, reply) => {
-            const id = await service.checkIn(request.principal!.uid, request.body.kind, request.body.id);
+            const id = await service.checkIn(request.principal!.uid, request.body.kind, request.body.id, request.query.occurrenceId);
             return reply.code(201).send({ id });
         });
 
-    app.get("/overview", request => service.overview(request.principal!.uid));
+    app.get<{ Querystring: Static<typeof context> }>("/overview", { schema: { querystring: context } },
+        request => service.overview(request.principal!.uid, request.query.occurrenceId));
     app.get("/registration-tasks", request => service.tasks(request.principal!.uid));
     app.post<{ Body: Static<typeof resolution> }>("/reconcile", { schema: { body: resolution } },
         async (request, reply) => {
