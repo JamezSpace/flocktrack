@@ -1,3 +1,4 @@
+import attendanceModule from "./modules/attendance/index.ts";
 import identityModule from "./modules/identity/index.ts";
 import peopleModule from "./modules/people/index.ts";
 import Fastify from "fastify";
@@ -45,6 +46,7 @@ const buildApp = () => {
     });
 
     app.register(identityModule, { prefix: "/api" });
+    app.register(attendanceModule, { prefix: "/api/attendance" });
     app.register(peopleModule, { prefix: "/api" });
 
     app.get("/health", async () => {

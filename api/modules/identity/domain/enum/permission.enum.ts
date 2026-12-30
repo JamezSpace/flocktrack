@@ -4,6 +4,11 @@ const PermissionCode = {
     READ_INVITATIONS: "identity.invitations.read",
     RESEND_INVITATIONS: "identity.invitations.resend",
 
+    // Attendance
+    RECORD_CHECK_INS: "attendance.check_ins.record",
+    READ_CHECK_INS: "attendance.check_ins.read",
+    RECONCILE_CHECK_INS: "attendance.check_ins.reconcile",
+
     // People — persons
     REGISTER_PERSONS: "people.persons.register",
     SEARCH_PERSONS: "people.persons.search",
