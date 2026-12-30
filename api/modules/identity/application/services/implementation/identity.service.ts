@@ -10,6 +10,7 @@ import type { I_IdentityService } from "../abstraction/identity.service.interfac
 import type { I_IdentityRepository } from "../../../infrastructure/abstraction/identity.repository.interface.ts";
 import {
     IdentityAccessDenied,
+    IdentityPending,
     IdentityNotFound,
     InvalidInvitation,
     translateIdentityError
@@ -22,6 +23,13 @@ class IdentityService implements I_IdentityService {
         private readonly invitations: I_InvitationService,
         private readonly reportDeliveryError: (invitationId: string) => void
     ) {}
+
+    async listInvitations(firebaseUid: string) {
+        const requester = await this.resolveIdentity(firebaseUid);
+        requirePermission(requester, PermissionCode.READ_INVITATIONS);
+
+        return this.repository.listInvitations().catch(translateIdentityError);
+    }
 
     async getInvitationStatus(operationId: string, firebaseUid: string) {
         const requester = await this.repository.findByFirebaseUid(firebaseUid).catch(translateIdentityError);
@@ -90,6 +98,9 @@ class IdentityService implements I_IdentityService {
         const user = await this.repository.findByFirebaseUid(firebaseUid).catch(translateIdentityError);
 
         if (!user) throw new IdentityNotFound();
+
+        if (user.status === UserStatus.PENDING)
+            throw new IdentityPending("Account activation is required.");
 
         if (user.status !== UserStatus.ACTIVE) {
             throw new IdentityAccessDenied("An active account is required.");

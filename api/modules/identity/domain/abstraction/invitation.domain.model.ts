@@ -1,3 +1,4 @@
+import type { UserStatusType } from "../enum/identity.enum.ts";
 import type { Initiator } from "./initiator.domain.model.ts";
 import type { InvitationStatusType } from "../enum/invitation.enum.ts";
 
@@ -17,4 +18,15 @@ type NewInvitation = Initiator & {
     userId: string;
 };
 
-export type { Invitation, NewInvitation };
+interface InvitationSummary {
+    id: string;
+    userId: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    roles: string[];
+    deliveryStatus: InvitationStatusType;
+    accountStatus: UserStatusType;
+}
+
+export type { Invitation, NewInvitation, InvitationSummary };

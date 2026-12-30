@@ -1,3 +1,4 @@
+import type { InvitationSummary } from "../../domain/abstraction/invitation.domain.model.ts";
 import type { Pool, PoolClient } from "pg";
 import type { I_IdentityRepository } from "../abstraction/identity.repository.interface.ts";
 import type { NewIdentityUser, IdentityUser } from "../../domain/abstraction/identity.domain.model.ts";
@@ -7,6 +8,29 @@ class IdentityRepository implements I_IdentityRepository {
 
     constructor(pool: Pool | PoolClient) {
         this.pool = pool;
+    }
+
+    async listInvitations() {
+        const { rows } = await this.pool.query<InvitationSummary>(`
+            WITH latest AS (
+                SELECT DISTINCT ON (user_id) id, user_id, status, created_at
+                FROM identity.invitations
+                ORDER BY user_id, created_at DESC, id DESC
+            )
+            SELECT i.id, u.id AS "userId", u.first_name AS "firstName",
+                   u.last_name AS "lastName", u.email, i.status AS "deliveryStatus",
+                   lower(u.status::text) AS "accountStatus",
+                   ARRAY(
+                       SELECT r.name FROM identity.user_roles ur
+                       JOIN identity.roles r ON r.id = ur.role_id
+                       WHERE ur.user_id = u.id ORDER BY r.name
+                   ) AS roles
+            FROM latest i
+            JOIN identity.users u ON u.id = i.user_id
+            ORDER BY i.created_at DESC, i.id DESC
+        `);
+
+        return rows;
     }
 
     async createPendingUser(user: NewIdentityUser, invitedBy: string | null) {

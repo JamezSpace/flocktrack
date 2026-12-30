@@ -1,4 +1,5 @@
 class IdentityAccessDenied extends Error {}
+class IdentityPending extends IdentityAccessDenied {}
 class InvalidInvitation extends Error {}
 class IdentityNotFound extends Error {}
 class InvitationNotFound extends Error {}
@@ -32,6 +33,7 @@ function translateIdentityError(error: unknown): never {
 
 export {
     IdentityAccessDenied,
+    IdentityPending,
     InvalidInvitation,
     IdentityNotFound,
     InvitationNotFound,
