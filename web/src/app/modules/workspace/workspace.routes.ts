@@ -23,7 +23,7 @@ const workspaceRoutes: Routes = [
             {
                 path: 'follow-up',
                 title: 'Follow-up',
-                component: Home
+                loadComponent: () => import('./pages/follow-up/follow-up').then(page => page.FollowUp)
             },
             {
                 path: 'check-in',

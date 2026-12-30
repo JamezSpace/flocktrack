@@ -1,0 +1,81 @@
+<section class="mx-auto max-w-5xl py-4">
+  <h1 class="font-display text-3xl font-bold">Follow-up</h1>
+  @if (canResolve()) {
+    <header class="my-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold">Registration follow-up</h2>
+        <p class="text-muted-foreground">
+          Contact each attendee and verify their identity before linking visits.
+        </p>
+      </div>
+      <button hlmBtn variant="outline" (click)="tasks.reload()">Refresh</button>
+    </header>
+    @if (message()) {
+      <p role="status" class="mb-4 text-primary">{{ message() }}</p>
+    }
+    @if (tasks.isLoading()) {
+      <p role="status">Loading outstanding visits…</p>
+    } @else if (tasks.error()) {
+      <p role="alert">Could not load registration follow-up. Try refreshing.</p>
+    } @else {
+      @for (task of tasks.value(); track task.id) {
+        <article
+          class="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+        >
+          <div class="grid gap-1 text-sm">
+            <span class="text-xs font-semibold text-destructive">High priority</span>
+            <h3 class="text-base font-semibold">{{ task.firstName }} {{ task.lastName }}</h3>
+            <a class="text-primary" [href]="'tel:' + task.phoneNumber">{{ task.phoneNumber }}</a>
+            <p>
+              {{ task.visits }} {{ task.visits === 1 ? 'visit' : 'visits' }} · First seen
+              {{ task.firstSeen }}
+            </p>
+          </div>
+          @if (task.personId) {
+            <button
+              hlmBtn
+              variant="outline"
+              (click)="selected.set(task); error.set(''); confirmation.open()"
+            >
+              Review match
+            </button>
+          } @else if (permissions().includes('people.persons.register')) {
+            <app-register-person
+              [contact]="task"
+              (registered)="
+                message.set('Registration saved. Review the match to link attendance.');
+                tasks.reload()
+              "
+            />
+          }
+        </article>
+      } @empty {
+        <p class="rounded-lg border p-8 text-center">No outstanding registrations.</p>
+      }
+    }
+  } @else {
+    <p class="mt-4">No follow-up tasks assigned to you.</p>
+  }
+</section>
+<hlm-alert-dialog #confirmation>
+  <hlm-alert-dialog-content *hlmAlertDialogPortal>
+    <hlm-alert-dialog-header>
+      <h2 hlmAlertDialogTitle>Link attendance history?</h2>
+      <p hlmAlertDialogDescription>
+        Confirm that {{ selected()?.firstName }} {{ selected()?.lastName }} ({{
+          selected()?.phoneNumber
+        }}) is {{ selected()?.personName }}. This links all {{ selected()?.visits }} recorded visits
+        and counts each service once. If unsure, cancel.
+      </p>
+    </hlm-alert-dialog-header>
+    @if (error()) {
+      <p role="alert" class="text-destructive">{{ error() }}</p>
+    }
+    <hlm-alert-dialog-footer>
+      <button hlmAlertDialogCancel [disabled]="saving()">Cancel</button>
+      <button hlmAlertDialogAction [disabled]="saving()" (click)="link(confirmation)">
+        Confirm and link
+      </button>
+    </hlm-alert-dialog-footer>
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>
