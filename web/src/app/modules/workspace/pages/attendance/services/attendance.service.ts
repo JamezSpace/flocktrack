@@ -1,93 +1,97 @@
-import { inject, resource, Service, signal } from '@angular/core';
-import type { PeopleMember } from '../../people/models/people-member.model';
+import { inject, InjectionToken, resource, Service } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../../../../core/api/api-client';
 import {
   activeAttendanceService,
   sampleAttendanceHistory,
   type AttendanceServiceRegister,
 } from '../data/attendance-register';
-import { AttendanceOverviewData } from '../models/attendance-overview.model';
+import type { AttendanceOverviewData } from '../models/attendance-overview.model';
 
-export function memberInitials(name: string): string {
-  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+interface Overview {
+  date: string;
+  history: { date: string; checkedIn: number }[];
+  checkIns: {
+    id: string;
+    personId: string | null;
+    name: string;
+    recordedAt: string;
+    recordedBy: string;
+  }[];
+}
+
+const previewAttendance = new InjectionToken<boolean>('Preview attendance', {
+  factory: () => false,
+});
+
+function memberInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 }
 
 @Service()
 export class AttendanceService {
   private readonly api = inject(ApiClient);
+  private readonly preview = inject(previewAttendance);
 
-  private readonly register = signal(activeAttendanceService);
-  readonly activeService = this.register.asReadonly();
-
-  checkIn(member: PeopleMember): boolean {
-    const service = this.register();
-    if (member.status !== 'Active' || service.checkIns.some(row => row.memberId === member.id)) return false;
-
-    const now = new Date();
-    const record = {
-      id: member.id,
-      memberId: member.id,
-      name: member.name,
-      initials: memberInitials(member.name),
-      classification: member.classification,
-      time: now.toTimeString().slice(0, 5),
-      timeLabel: now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-      recordedBy: 'Admin',
-    };
-    this.register.set({
-      ...service,
-      checkedIn: service.checkedIn + 1,
-      checkIns: [record, ...service.checkIns],
+  private async load(): Promise<AttendanceOverviewData> {
+    if (this.preview) {
+      const { date, checkedIn } = activeAttendanceService;
+      return {
+        activeService: activeAttendanceService,
+        history: [...sampleAttendanceHistory, { date, checkedIn }],
+        isSample: true,
+      };
+    }
+    const result = await firstValueFrom(this.api.get<Overview>('/api/attendance/overview'));
+    const clock = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Lagos',
+      hour: '2-digit',
+      minute: '2-digit',
     });
-    return true;
-  }
-
-  /* comment appropriate methods depending on environment */
-  // api fetch
-  // createOverviewResource() {
-  //   return this.api.getResource<AttendanceOverviewData>(
-  //     () => ({
-  //       url: '/api/attendance/overview',
-  //     }),
-  //   );
-  // }
-
-  // sample data use
-  createOverviewResource() {
-    return resource<AttendanceOverviewData, unknown>({
-      loader: async () => {
-        const activeService = this.register();
-        const { date, checkedIn } = activeService;
-
+    const activeService: AttendanceServiceRegister = {
+      id: 'sunday-service',
+      name: 'Sunday Service',
+      date: result.date,
+      dateLabel: new Date(result.date).toLocaleDateString('en-US', {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      }),
+      time: '08:00',
+      timeLabel: '8:00 AM',
+      expected: 0,
+      checkedIn: result.checkIns.length,
+      checkIns: result.checkIns.map((row) => {
+        const time = clock.format(new Date(row.recordedAt));
         return {
-          activeService,
-          history: [...sampleAttendanceHistory, { date, checkedIn }],
-          isSample: true,
+          id: row.id,
+          name: row.name,
+          initials: memberInitials(row.name),
+          time,
+          timeLabel: time,
+          classification: row.personId ? 'Registered' : 'Provisional',
+          recordedBy: row.recordedBy,
         };
-      },
-    });
+      }),
+    };
+    return { activeService, history: result.history, isSample: false };
   }
 
-  // api fetch
-  // createRegisterResource(serviceId: () => string | undefined) {
-  //   return this.api.getResource<AttendanceServiceRegister | null>(
-  //     () => {
-  //       const id = serviceId();
-
-  //       return id === undefined
-  //         ? undefined
-  //         : { url: `/api/attendance/services/${id}/register` };
-  //     },
-  //   );
-  // }
+  createOverviewResource() {
+    return resource({ loader: () => this.load() });
+  }
 
   createRegisterResource(serviceId: () => string | undefined) {
     return resource({
       params: serviceId,
-      loader: async ({ params: id }): Promise<AttendanceServiceRegister | null> =>
-        id === activeAttendanceService.id
-          ? this.register()
-          : null,
+      loader: async ({ params: id }) =>
+        id === 'sunday-service' ? (await this.load()).activeService : null,
     });
   }
 }
+export { memberInitials, previewAttendance };

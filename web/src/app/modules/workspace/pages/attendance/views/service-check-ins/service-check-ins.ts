@@ -73,6 +73,9 @@ export class ServiceCheckIns {
 
   protected readonly classificationOptions = [
     { value: 'all', label: 'All classifications' },
+    { value: 'Registered', label: 'Registered' },
+    { value: 'Provisional', label: 'Provisional' },
+    { value: 'Visitor', label: 'Visitor' },
     { value: 'Member', label: 'Member' },
     { value: 'Worker', label: 'Worker' },
     { value: 'Leader', label: 'Leader' },

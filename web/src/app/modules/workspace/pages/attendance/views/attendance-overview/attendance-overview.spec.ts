@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { stubLayoutApis } from '../../../../testing/stub-layout-apis';
 import type { AttendanceOverviewData } from '../../models/attendance-overview.model';
-import { AttendanceService } from '../../services/attendance.service';
+import { AttendanceService, previewAttendance } from '../../services/attendance.service';
 import { AttendanceOverview } from './attendance-overview';
 
 stubLayoutApis();
@@ -16,7 +16,7 @@ describe('AttendanceOverview', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AttendanceOverview],
-      providers: [provideRouter([]), provideHttpClient()],
+      providers: [{provide:previewAttendance,useValue:true}, provideRouter([]), provideHttpClient()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AttendanceOverview);

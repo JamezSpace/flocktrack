@@ -45,15 +45,19 @@
             <div class="flex items-baseline justify-between">
               <p class="flex items-baseline gap-0.5 tabular-nums">
                 <strong class="text-xl leading-none font-semibold">{{ service.checkedIn }}</strong>
-                <span class="text-muted-foreground">/ {{ service.expected }}</span>
+                @if(service.expected){<span class="text-muted-foreground">/ {{ service.expected }}</span>}
               </p>
-              <p class="font-semibold text-(--success) tabular-nums">{{ attendancePercentage() }}%</p>
+              @if(service.expected){<p class="font-semibold text-(--success) tabular-nums">{{ attendancePercentage() }}%</p>}
             </div>
 
-            <app-segmented-progress class="block" [value]="service.checkedIn" [max]="service.expected"
+            @if(service.expected){<app-segmented-progress class="block" [value]="service.checkedIn" [max]="service.expected"
               [segments]="20" />
 
             <p class="text-muted-foreground">Members checked in</p>
+            } @else {
+              <p>{{service.checkedIn - provisionalCount()}} registered · {{provisionalCount()}} provisional</p>
+              <button hlmBtn variant="outline" (click)="overview.reload()">Refresh counts</button>
+            }
           </div>
         </hlm-card>
       </section>

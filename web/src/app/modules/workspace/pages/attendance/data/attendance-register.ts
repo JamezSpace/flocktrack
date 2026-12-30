@@ -1,6 +1,6 @@
 import type { MemberClassification } from '../../people/models/people-member.model';
 
-export type AttendanceClassification = MemberClassification;
+export type AttendanceClassification = MemberClassification | 'Registered' | 'Provisional';
 
 export interface AttendanceCheckIn {
   readonly id: string;

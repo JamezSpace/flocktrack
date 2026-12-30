@@ -5,7 +5,7 @@
     </h1>
     <p class="ml-auto flex items-center gap-2 text-sm font-medium sm:text-lg">
       <span class="size-3 shrink-0 rounded-full bg-(--success)" aria-hidden="true"></span>
-      {{ service().name }}
+      Sunday Service
     </p>
   </div>
 </header>
@@ -17,9 +17,11 @@
       <ng-icon name="lucideSearch" size="1.4rem" aria-hidden="true" />
       <input
         #search
+        [readOnly]="saving()"
+        maxlength="200"
         type="text"
-        aria-label="Search member by name or ID"
-        placeholder="Search member by name..."
+        aria-label="Search by name, phone number or ID"
+        placeholder="Search by name or phone number…"
         autocomplete="off"
         spellcheck="false"
         enterkeyhint="search"
@@ -40,26 +42,43 @@
     </div>
   </div>
 
+  @let empty = query() && !searching() && !error() && !matches().length;
+  @if (error()) {
+    <p role="alert" class="mb-3 text-destructive">{{ error() }}</p>
+  }
   <div role="status" aria-atomic="true">
     @if (confirmation()) {
       <p
-        class="flex items-center justify-center gap-2 rounded-lg bg-(--success-soft) p-4 text-lg font-semibold text-(--success)"
+        class="mb-3 flex items-center justify-center gap-2 rounded-lg bg-muted p-4 text-center font-medium"
       >
-        <span class="tick"><ng-icon name="lucideCheck" aria-hidden="true" /></span>
         {{ confirmation() }}
       </p>
-    } @else if (!matches().length) {
-      <p
-        class="flex flex-col items-center gap-5 pt-[19dvh] text-center text-lg text-muted-foreground"
-      >
-        <ng-icon name="lucideSearch" size="2.75rem" aria-hidden="true" />
-        {{ query().trim() ? 'No matching active members.' : 'Search for a member to check in.' }}
-      </p>
+    }
+    @if (searching()) {
+      <p class="flex justify-center gap-2 p-4 text-muted-foreground"><hlm-spinner /> Searching…</p>
     }
   </div>
-
+  @if (empty) {
+    <section class="flex flex-col items-center gap-2 px-2 pt-2 text-center" aria-live="polite">
+      <ng-icon name="lucideUserRoundSearch" size="2rem" class="text-muted-foreground" aria-hidden="true" />
+      <h2 class="text-base font-semibold">No matching person found</h2>
+      <p class="text-sm text-muted-foreground">
+        Record their attendance and complete registration later.
+      </p>
+      <button
+        hlmBtn
+        type="button"
+        class="h-9 gap-2 rounded-full bg-neutral-950 px-4 text-sm text-white hover:bg-neutral-800"
+        [disabled]="saving()"
+        (click)="open(quick)"
+      >
+        <ng-icon name="lucideUserRoundPlus" size="1rem" aria-hidden="true" />
+        Quick check-in
+      </button>
+    </section>
+  }
   @if (matches().length) {
-    <ul aria-label="Matching members" class="divide-y rounded-xl border bg-card">
+    <ul aria-label="Matching people" class="divide-y rounded-xl border bg-card">
       @for (member of matches(); track member.id) {
         <li class="flex items-center gap-3 px-3 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
           <span
@@ -71,9 +90,12 @@
             <p class="font-display text-lg font-semibold leading-tight wrap-anywhere sm:text-xl">
               {{ member.name }}
             </p>
-            <p class="text-muted-foreground sm:text-lg">{{ member.classification }}</p>
+            <p class="text-muted-foreground sm:text-lg">
+              {{ member.kind === 'provisional' ? 'Registration pending' : 'Registered' }} · ••••
+              {{ member.phoneSuffix }}
+            </p>
           </div>
-          @if (checkedIds().has(member.id)) {
+          @if (member.checkedIn) {
             <span
               class="flex shrink-0 items-center gap-1.5 font-semibold text-(--success) sm:text-lg"
             >
@@ -84,10 +106,13 @@
               hlmBtn
               type="button"
               class="h-11 min-w-22 cursor-pointer rounded-md text-base sm:min-w-32 sm:text-lg"
-              [attr.aria-label]="'Check in ' + member.name"
+              [attr.aria-label]="
+                (confirming() === member.id ? 'Confirm match for ' : 'Check in ') + member.name
+              "
+              [disabled]="saving()"
               (click)="checkIn(member)"
             >
-              Check in
+              {{ confirming() === member.id ? 'Confirm match' : 'Check in' }}
             </button>
           }
         </li>
@@ -95,3 +120,66 @@
     </ul>
   }
 </main>
+
+<hlm-sheet #quick="hlmSheet" side="right" (closed)="search.focus()">
+  <hlm-sheet-content
+    *hlmSheetPortal
+    class="overflow-y-auto p-6 data-[side=right]:w-full sm:max-w-md"
+  >
+    <hlm-sheet-header class="p-0 pr-8">
+      <h2 hlmSheetTitle class="font-display text-2xl font-bold">Quick check-in</h2>
+      <p hlmSheetDescription>
+        For someone who isn’t registered yet.
+      </p>
+    </hlm-sheet-header>
+    <form [formGroup]="form" (ngSubmit)="quickCheckIn(quick)" class="mt-4 grid gap-4 text-sm">
+      <label class="grid gap-2"
+        >First name<input hlmInput formControlName="firstName" maxlength="100" autocomplete="off"
+      /></label>
+      <label class="grid gap-2"
+        >Last name<input hlmInput formControlName="lastName" maxlength="100" autocomplete="off"
+      /></label>
+      <p
+        [class.text-destructive]="form.touched && form.hasError('nameRequired')"
+        class="text-muted-foreground"
+      >
+        Enter at least one name.
+      </p>
+      <label class="grid gap-2"
+        >Phone number *
+        <input
+          hlmInput
+          type="tel"
+          formControlName="phoneNumber"
+          maxlength="32"
+          required
+          autocomplete="off"
+          placeholder="0801 234 5678"
+        />
+      </label>
+      @if (form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid) {
+        <p class="text-destructive">Enter a phone number.</p>
+      }
+      @if (formError()) {
+        <p role="alert" class="text-destructive">{{ formError() }}</p>
+      }
+      <hlm-sheet-footer class="flex-row justify-end px-0">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          [disabled]="saving()"
+          (click)="quick.close()"
+        >
+          Cancel
+        </button>
+        <button hlmBtn type="submit" [disabled]="saving()">
+          @if (saving()) {
+            <hlm-spinner />
+          }
+          Check in
+        </button>
+      </hlm-sheet-footer>
+    </form>
+  </hlm-sheet-content>
+</hlm-sheet>

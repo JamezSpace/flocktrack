@@ -2,13 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { activeAttendanceService, sampleAttendanceHistory } from '../data/attendance-register';
-import { AttendanceService } from './attendance.service';
+import { AttendanceService, previewAttendance } from './attendance.service';
 
 describe('AttendanceService', () => {
   let service: AttendanceService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
+    TestBed.configureTestingModule({ providers: [{provide:previewAttendance,useValue:true}, provideHttpClient()] });
     service = TestBed.inject(AttendanceService);
   });
 

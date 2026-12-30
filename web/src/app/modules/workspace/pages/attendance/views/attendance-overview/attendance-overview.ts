@@ -50,6 +50,7 @@ export class AttendanceOverview {
     this.overview.hasValue() ? this.overview.value() : undefined,
   );
   protected readonly activeService = computed(() => this.overviewData()?.activeService ?? null);
+  protected readonly provisionalCount = computed(() => this.activeService()?.checkIns.filter(row => row.classification === 'Provisional').length ?? 0);
   protected readonly visibleCheckIns = computed(() => this.activeService()?.checkIns.slice(0, 5) ?? []);
   protected readonly attendancePercentage = computed(() => {
     const service = this.activeService();

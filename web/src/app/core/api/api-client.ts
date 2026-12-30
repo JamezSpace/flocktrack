@@ -26,6 +26,10 @@ export class ApiClient {
     );
   }
 
+  get<T>(url: string): Observable<T> {
+    return this.http.get<T>(url);
+  }
+
   post<T>(url: string, body: unknown, options?: ApiMutationOptions): Observable<T> {
     return this.http.post<T>(url, body, options);
   }

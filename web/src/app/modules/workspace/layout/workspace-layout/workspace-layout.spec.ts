@@ -1,3 +1,4 @@
+import { previewAttendance } from '../../pages/attendance/services/attendance.service';
 import { environment } from '../../../../../environments/environment';
 import { AuthStateEnum } from '../../../../platform/identity/enums/authState.enum';
 import { AuthService } from '../../../../platform/identity/services/auth/auth.service';
@@ -25,7 +26,7 @@ describe('WorkspaceLayout', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [WorkspaceLayout],
-      providers: [{ provide: AuthService, useValue: { state, signOut } }, provideRouter([{ path: 'workspace', children: workspaceRoutes }])],
+      providers: [{provide:previewAttendance,useValue:true}, { provide: AuthService, useValue: { state, signOut } }, provideRouter([{ path: 'workspace', children: workspaceRoutes }])],
     }).compileComponents();
   });
 
