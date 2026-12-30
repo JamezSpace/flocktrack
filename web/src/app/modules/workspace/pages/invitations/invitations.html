@@ -163,25 +163,26 @@
     } @else if (list.isLoading()) {
       <p role="status">Loading invitations…</p>
     } @else if (results().length) {
-      <div class="overflow-x-auto rounded-xl border">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-muted text-muted-foreground">
-            <tr>
-              <th class="p-4">Name</th>
-              <th>Email</th>
-              <th>Roles</th>
-              <th>Delivery</th>
-              <th>Account</th>
-              <th><span class="sr-only">Actions</span></th>
+      <div hlmTableContainer class="rounded-xl border">
+        <table hlmTable>
+          <caption hlmCaption class="sr-only">Invitations</caption>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh scope="col" class="ps-4">Name</th>
+              <th hlmTh scope="col">Email</th>
+              <th hlmTh scope="col">Roles</th>
+              <th hlmTh scope="col">Delivery</th>
+              <th hlmTh scope="col">Account</th>
+              <th hlmTh scope="col"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody hlmTBody>
             @for (row of results(); track row.id) {
-              <tr class="border-t">
-                <td class="p-4 font-medium">{{ row.firstName }} {{ row.lastName }}</td>
-                <td class="pr-4">{{ row.email }}</td>
-                <td class="pr-4">{{ row.roles.join(', ') }}</td>
-                <td class="pr-4">
+              <tr hlmTr>
+                <td hlmTd class="ps-4 py-3 font-medium">{{ row.firstName }} {{ row.lastName }}</td>
+                <td hlmTd>{{ row.email }}</td>
+                <td hlmTd>{{ row.roles.join(', ') }}</td>
+                <td hlmTd>
                   <span
                     class="rounded-full bg-muted px-3 py-1 text-xs font-semibold"
                     [class.text-destructive]="row.deliveryStatus === 'FAILED'"
@@ -190,7 +191,7 @@
                     {{ deliveryLabels[row.deliveryStatus] }}
                   </span>
                 </td>
-                <td class="pr-4">
+                <td hlmTd>
                   <span
                     class="rounded-full bg-muted px-3 py-1 text-xs font-semibold capitalize"
                     [class.text-primary]="row.accountStatus === 'active'"
@@ -201,7 +202,7 @@
                     {{ row.accountStatus }}
                   </span>
                 </td>
-                <td class="pr-3 text-right">
+                <td hlmTd class="pe-3 text-end">
                   @if (
                     canResend() &&
                     row.accountStatus === 'pending' &&

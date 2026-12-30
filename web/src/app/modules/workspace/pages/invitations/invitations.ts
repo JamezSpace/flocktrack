@@ -8,6 +8,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSheetImports, type HlmSheet } from '@spartan-ng/helm/sheet';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmTableImports } from '@spartan-ng/helm/table';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../../../core/api/api-client';
 import { AuthStateEnum } from '../../../../platform/identity/enums/authState.enum';
@@ -45,6 +46,7 @@ const errors: Record<number, string> = {
     HlmSelectImports,
     HlmSheetImports,
     HlmSpinnerImports,
+    HlmTableImports,
   ],
   viewProviders: [provideIcons({ lucideMail, lucidePlus, lucideSearch })],
 })
