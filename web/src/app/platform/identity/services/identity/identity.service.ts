@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { IdentityApi } from '../../api/identity.api';
 import { IdentityState } from '../../models/identityState.model';
@@ -32,7 +33,20 @@ export class IdentityService {
     });
 
     try {
-      const identity = await this.identityApi.get();
+      let identity;
+      try {
+        identity = await this.identityApi.get();
+      } catch (error) {
+        if (version !== this.requestVersion) return this.state();
+        if (!(error instanceof HttpErrorResponse) || error.status !== 403 ||
+            error.error?.code !== 'ACTIVATION_REQUIRED') throw error;
+
+        await this.identityApi.activate();
+        if (version !== this.requestVersion) return this.state();
+
+        // Read the active profile once, including its current roles and permissions.
+        identity = await this.identityApi.get();
+      }
 
       if (version !== this.requestVersion) {
         return this.state();

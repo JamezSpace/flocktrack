@@ -10,6 +10,10 @@ export class IdentityApi {
   private http = inject(HttpClient);
 
   get(): Promise<Identity> {
-    return firstValueFrom(this.http.get<Identity>('/api/identity/me'))
+    return firstValueFrom(this.http.get<Identity>('/api/identity/me'));
+  }
+
+  activate() {
+    return firstValueFrom(this.http.post<{ id: string; status: 'active' }>('/api/identity/activate', {}));
   }
 }

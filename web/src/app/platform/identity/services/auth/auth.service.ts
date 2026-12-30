@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { mapSignInError } from './sign-in.error';
 import { computed, effect, inject, Injectable, signal, untracked } from "@angular/core";
 import { SessionStateEnum } from "../../enums/sessionState.enum";
@@ -78,6 +79,13 @@ export class AuthService {
      });
 
      readonly status = computed(() => this.state().status);
+
+     readonly verificationRequired = computed(() => {
+          const state = this.state();
+          return state.status === AuthStateEnum.ERROR &&
+               state.error instanceof HttpErrorResponse &&
+               state.error.error?.code === 'EMAIL_VERIFICATION_REQUIRED';
+     });
 
      readonly isReady = computed(
           () => this.status() === AuthStateEnum.READY

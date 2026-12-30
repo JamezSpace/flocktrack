@@ -4,6 +4,7 @@ interface Identity {
      firstName: string;
      lastName: string;
      email: string;
+     roles: { id: string; code: string; name: string }[];
      permissions: string[];
 }
 

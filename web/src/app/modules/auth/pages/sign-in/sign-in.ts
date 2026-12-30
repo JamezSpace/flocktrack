@@ -80,10 +80,10 @@ export class SignIn {
       await this.auth.signIn(email.trim(), password, remember);
 
       if (!this.auth.isReady()) {
-        this.error.set({
-          icon: 'lucideUserX',
-          message: 'Signed in, but your FlockTrack profile could not be loaded. Check your account status and API connection.',
-        });
+        this.error.set(this.auth.verificationRequired()
+          ? { icon: 'lucideMail', message: 'Verify your email address, then sign in again to activate your account.' }
+          : { icon: 'lucideUserX', message: 'Signed in, but your FlockTrack profile could not be loaded. Check your account status and API connection.' }
+        );
         await this.auth.signOut();
         return;
       }
