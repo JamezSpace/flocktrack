@@ -185,6 +185,12 @@ html {
   }
 }
 
+input::placeholder,
+textarea::placeholder,
+hlm-select-trigger button[data-placeholder] hlm-select-value {
+  font-size: var(--placeholder-size, clamp(var(--text-sm), 0.75rem + 0.25vw, var(--text-base)));
+}
+
 [hlmBtn][aria-pressed='true'] {
   background-color: var(--selected);
   color: var(--selected-foreground);
