@@ -1,0 +1,50 @@
+<section class="mt-4 text-muted-foreground" aria-label="Attendance summary">
+  @if (overview.isLoading()) {
+    <p role="status">Loading attendance…</p>
+  } @else if (overview.error()) {
+    <p role="alert">
+      Could not load attendance.
+      <button hlmBtn variant="link" (click)="overview.reload()">Retry</button>
+    </p>
+  } @else if (overview.value(); as data) {
+    @if (data.activeService; as service) {
+      <h3 class="font-display text-xl font-semibold text-foreground">{{ service.name }}</h3>
+      <p class="mt-1">Check-in open · {{ service.dateLabel }} · {{ service.timeLabel }}</p>
+      @if (followUp()) {
+        <p class="mt-2" role="status">
+          {{ service.provisionalCount }} provisional
+          {{ service.provisionalCount === 1 ? 'check-in' : 'check-ins' }} for this service.
+        </p>
+      } @else {
+        <p class="mt-2">
+          {{ service.checkedIn }} present ·
+          {{ service.checkedIn - service.provisionalCount }} registered ·
+          {{ service.provisionalCount }} provisional
+        </p>
+      }
+      <a
+        hlmBtn
+        variant="link"
+        class="px-0"
+        [routerLink]="['/workspace/attendance/services', service.id, 'check-ins']"
+        >View register</a
+      >
+    } @else {
+      <p role="status">Check-in is closed.</p>
+      @if (!followUp()) {
+        @if (data.history.at(-1); as latest) {
+          <p class="mt-2">{{ latest.name }} · {{ latest.date }} · {{ latest.checkedIn }} present</p>
+          <a
+            hlmBtn
+            variant="link"
+            class="px-0"
+            [routerLink]="['/workspace/attendance/services', latest.id, 'check-ins']"
+            >View register</a
+          >
+        } @else {
+          <p>No attendance history yet.</p>
+        }
+      }
+    }
+  }
+</section>

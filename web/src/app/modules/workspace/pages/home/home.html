@@ -1,6 +1,8 @@
 @if (navigation.items().length) {
   <h2 [class]="hlmH2">{{ title }}</h2>
-  @if (title !== 'Overview') {
+  @if (title === 'Overview' && canReadAttendance()) {
+    <app-attendance-summary />
+  } @else if (title !== 'Overview') {
     <p class="mt-2 text-muted-foreground">This section is not available yet.</p>
   }
 } @else {

@@ -1,62 +1,155 @@
-<section class="mx-auto max-w-5xl py-4">
-  <h1 class="font-display text-3xl font-bold">Follow-up</h1>
+<section class="mx-auto w-full max-w-6xl sm:py-3">
+  <header class="mb-5">
+    <h1 class="mb-2.5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Follow-up</h1>
+    <p>Manage attendees who need follow-up and registration.</p>
+  </header>
+
   @if (canResolve()) {
-    <header class="my-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 class="text-xl font-semibold">Registration follow-up</h2>
-        <p class="text-muted-foreground">
-          Contact each attendee and verify their identity before linking visits.
-        </p>
-      </div>
-      <button hlmBtn variant="outline" (click)="tasks.reload()">Refresh</button>
-    </header>
-    @if (message()) {
-      <p role="status" class="mb-4 text-primary">{{ message() }}</p>
-    }
-    @if (tasks.isLoading()) {
-      <p role="status">Loading outstanding visits…</p>
-    } @else if (tasks.error()) {
-      <p role="alert">Could not load registration follow-up. Try refreshing.</p>
-    } @else {
-      @for (task of tasks.value(); track task.id) {
-        <article
-          class="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
-        >
-          <div class="grid gap-1 text-sm">
-            <span class="text-xs font-semibold text-destructive">High priority</span>
-            <h3 class="text-base font-semibold">{{ task.firstName }} {{ task.lastName }}</h3>
-            <a class="text-primary" [href]="'tel:' + task.phoneNumber">{{ task.phoneNumber }}</a>
-            <p>
-              {{ task.visits }} {{ task.visits === 1 ? 'visit' : 'visits' }} · First seen
-              {{ task.firstSeen }}
-            </p>
+    @let queue = tasks.hasValue() ? tasks.value() : undefined;
+    @if (queue) {
+      <hlm-card class="mb-5 rounded-lg border py-3 ring-0">
+        <div hlmCardContent class="flex items-center gap-4 px-4">
+          <span
+            class="grid size-11 shrink-0 place-items-center rounded-lg bg-(--warning-soft) text-(--warning)"
+          >
+            <ng-icon name="lucideUsers" size="1.5rem" aria-hidden="true" />
+          </span>
+          <div>
+            <p class="text-3xl font-bold tabular-nums">{{ queue.length }}</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-muted-foreground">Pending registration</span>
+              @if (queue.length) {
+                <span class="priority">High priority</span>
+              }
+            </div>
           </div>
-          @if (task.personId) {
-            <button
-              hlmBtn
-              variant="outline"
-              (click)="selected.set(task); error.set(''); confirmation.open()"
-            >
-              Review match
-            </button>
-          } @else if (permissions().includes('people.persons.register')) {
-            <app-register-person
-              [contact]="task"
-              (registered)="
-                message.set('Registration saved. Review the match to link attendance.');
-                tasks.reload()
-              "
-            />
-          }
-        </article>
-      } @empty {
-        <p class="rounded-lg border p-8 text-center">No outstanding registrations.</p>
-      }
+        </div>
+      </hlm-card>
     }
+
+    <hlm-card class="gap-4 rounded-lg border py-4 ring-0">
+      <header class="flex flex-wrap items-start justify-between gap-3 px-4 mb-3.5">
+        <div class="min-w-0 flex-1">
+          <h2 class="font-display text-xl font-semibold tracking-tight sm:text-2xl">
+            Registration follow-up
+          </h2>
+          <p class="text-muted-foreground">Verify attendee details and complete registration.</p>
+        </div>
+        <button hlmBtn variant="outline" [disabled]="tasks.isLoading()" (click)="tasks.reload()">
+          <ng-icon
+            name="lucideRefreshCw"
+            [class.animate-spin]="tasks.isLoading()"
+            aria-hidden="true"
+          />
+          Refresh
+        </button>
+      </header>
+
+      <div hlmCardContent class="min-w-0 px-4">
+        @if (message()) {
+          <p role="status" class="mb-4 text-primary">{{ message() }}</p>
+        }
+        @if (tasks.isLoading()) {
+          <p role="status">Loading outstanding visits…</p>
+        } @else if (tasks.error()) {
+          <p role="alert">Could not load registration follow-up. Try refreshing.</p>
+        } @else if (queue && queue.length) {
+          <div hlmTableContainer class="queue rounded-md">
+            <table hlmTable aria-label="Attendees awaiting registration">
+              <thead hlmTHead class="bg-muted/60 text-muted-foreground">
+                <tr hlmTr>
+                  <th hlmTh scope="col">Attendee</th>
+                  <th hlmTh scope="col">Phone number</th>
+                  <th hlmTh scope="col">Visits</th>
+                  <th hlmTh scope="col">First seen</th>
+                  <th hlmTh scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (task of queue; track task.id) {
+                  <tr hlmTr>
+                    <td hlmTd class="py-3 whitespace-normal">
+                      <div class="flex items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          class="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-lg font-semibold uppercase"
+                        >
+                          {{ task.firstName?.charAt(0) || task.lastName?.charAt(0) }}
+                        </span>
+                        <div class="min-w-0">
+                          <p class="mb-1 font-semibold wrap-anywhere">
+                            {{ task.firstName }} {{ task.lastName }}
+                          </p>
+                          @if (task.priority === 'HIGH') {
+                            <span class="priority">High priority</span>
+                          }
+                        </div>
+                      </div>
+                    </td>
+                    <td hlmTd>
+                      <a
+                        class="text-primary underline underline-offset-2"
+                        [href]="'tel:' + task.phoneNumber"
+                        >{{ task.phoneNumber }}</a
+                      >
+                    </td>
+                    <td hlmTd>
+                      {{ task.visits
+                      }}<span class="mobile-label">
+                        {{ task.visits === 1 ? 'visit' : 'visits' }}</span
+                      >
+                    </td>
+                    <td hlmTd>
+                      <span class="mobile-label">First seen </span
+                      ><time [attr.datetime]="task.firstSeen">{{
+                        task.firstSeen | date: 'mediumDate'
+                      }}</time>
+                    </td>
+                    <td hlmTd class="text-end">
+                      @if (task.personId) {
+                        <button
+                          hlmBtn
+                          variant="outline"
+                          (click)="selected.set(task); error.set(''); confirmation.open()"
+                        >
+                          Review match
+                        </button>
+                      } @else if (canRegister()) {
+                        <app-register-person
+                          [contact]="task"
+                          (registered)="
+                            message.set('Registration saved. Review the match to link attendance.');
+                            tasks.reload()
+                          "
+                        />
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p role="status" class="mt-3 border-t pt-3 text-sm text-muted-foreground">
+            {{ queue.length }} {{ queue.length === 1 ? 'attendee' : 'attendees' }} awaiting
+            registration.
+          </p>
+        } @else {
+          <p class="border-t py-6 text-center text-muted-foreground">
+            No outstanding registrations.
+          </p>
+        }
+      </div>
+    </hlm-card>
   } @else {
-    <p class="mt-4">No follow-up tasks assigned to you.</p>
+    @if (permissions().includes('attendance.check_ins.read')) {
+      <app-attendance-summary [followUp]="true" />
+    }
+    <p class="mt-4 text-muted-foreground">
+      The registration task queue is restricted to users with reconciliation permission.
+    </p>
   }
 </section>
+
 <hlm-alert-dialog #confirmation>
   <hlm-alert-dialog-content *hlmAlertDialogPortal>
     <hlm-alert-dialog-header>

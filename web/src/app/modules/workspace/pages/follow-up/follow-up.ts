@@ -1,3 +1,9 @@
+import { DatePipe } from '@angular/common';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideRefreshCw, lucideUsers } from '@ng-icons/lucide';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmTableImports } from '@spartan-ng/helm/table';
+import { AttendanceSummary } from '../../components/attendance-summary/attendance-summary';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -14,13 +20,25 @@ interface Task {
   phoneNumber: string;
   firstSeen: string;
   visits: number;
+  priority: 'HIGH';
   personId: string | null;
   personName: string | null;
 }
 
 @Component({
   selector: 'app-follow-up',
-  imports: [HlmButtonImports, HlmAlertDialogImports, RegisterPerson],
+  imports: [
+    DatePipe,
+    NgIcon,
+    HlmCardImports,
+    HlmTableImports,
+    AttendanceSummary,
+    HlmButtonImports,
+    HlmAlertDialogImports,
+    RegisterPerson,
+  ],
+  viewProviders: [provideIcons({ lucideRefreshCw, lucideUsers })],
+  styleUrl: './follow-up.css',
   templateUrl: './follow-up.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -37,6 +55,7 @@ export class FollowUp {
   readonly tasks = this.api.getResource<Task[]>(() =>
     this.canResolve() ? { url: '/api/attendance/registration-tasks' } : undefined,
   );
+  readonly canRegister = computed(() => this.permissions().includes('people.persons.register'));
   readonly selected = signal<Task | null>(null);
   readonly saving = signal(false);
   readonly error = signal('');
