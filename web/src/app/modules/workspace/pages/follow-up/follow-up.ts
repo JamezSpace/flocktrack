@@ -77,6 +77,7 @@ export class FollowUp {
           personId: task.personId,
         }),
       );
+      
       toast.success('Attendance linked to ' + task.personName + '.');
       dialog.close();
       this.tasks.reload();
