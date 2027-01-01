@@ -1,4 +1,6 @@
-import { previewAttendance } from '../../pages/attendance/services/attendance.service';
+import { activeAttendanceService } from '../../testing/attendance.fixture';
+import { resource } from '@angular/core';
+import { AttendanceService } from '../../pages/attendance/services/attendance.service';
 import { environment } from '../../../../../environments/environment';
 import { AuthStateEnum } from '../../../../platform/identity/enums/authState.enum';
 import { AuthService } from '../../../../platform/identity/services/auth/auth.service';
@@ -26,7 +28,27 @@ describe('WorkspaceLayout', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [WorkspaceLayout],
-      providers: [{provide:previewAttendance,useValue:true}, { provide: AuthService, useValue: { state, signOut } }, provideRouter([{ path: 'workspace', children: workspaceRoutes }])],
+      providers: [
+        {
+          provide: AttendanceService,
+          useValue: {
+            createOverviewResource: () =>
+              resource({
+                loader: async () => ({
+                  activeService: activeAttendanceService,
+                  history: [],
+                  sessions: [],
+                  sessionsError: false,
+                }),
+              }),
+            createRegisterResource: () => resource({ loader: async () => activeAttendanceService }),
+            canListSessions: () => false,
+            control: () => null,
+          },
+        },
+        { provide: AuthService, useValue: { state, signOut } },
+        provideRouter([{ path: 'workspace', children: workspaceRoutes }]),
+      ],
     }).compileComponents();
   });
 
@@ -39,8 +61,13 @@ describe('WorkspaceLayout', () => {
     state.set({
       status: AuthStateEnum.READY,
       identity: {
-        id: '1', firebaseUid: 'uid', firstName: 'Ada', lastName: 'Bello',
-        email: 'ada@example.org', permissions: [], roles: [{ id: '2', code: 'admin', name: 'Administrator' }],
+        id: '1',
+        firebaseUid: 'uid',
+        firstName: 'Ada',
+        lastName: 'Bello',
+        email: 'ada@example.org',
+        permissions: ['identity.invitations.read'],
+        roles: [{ id: '2', code: 'admin', name: 'Administrator' }],
       },
     });
     await fixture.whenStable();
@@ -78,9 +105,15 @@ describe('WorkspaceLayout', () => {
     const openConfirmation = async () => {
       fixture.nativeElement.querySelector('hlm-sidebar-footer button').click();
       await fixture.whenStable();
-      document.querySelector<HTMLButtonElement>('[data-slot="dropdown-menu-item"][data-variant="destructive"]')!.click();
+      document
+        .querySelector<HTMLButtonElement>(
+          '[data-slot="dropdown-menu-item"][data-variant="destructive"]',
+        )!
+        .click();
       await fixture.whenStable();
-      expect(document.querySelector('hlm-alert-dialog-content')?.textContent).toContain('Sign out of FlockTrack?');
+      expect(document.querySelector('hlm-alert-dialog-content')?.textContent).toContain(
+        'Sign out of FlockTrack?',
+      );
     };
 
     await openConfirmation();
@@ -118,10 +151,10 @@ describe('WorkspaceLayout', () => {
     await navigated;
     await harness.fixture.whenStable();
 
-    expect(router.url).toBe('/workspace/attendance/services/sunday-service/check-ins');
+    expect(router.url).toBe('/workspace/attendance/services/weekly/check-ins');
     const register = harness.routeNativeElement?.querySelector('main app-service-check-ins');
     expect(register).toBeTruthy();
-    expect(register?.querySelector('input[aria-label="Search by member name"]')).toBeTruthy();
+    expect(register?.querySelector('input[aria-label="Search by attendee name"]')).toBeTruthy();
     expect(
       harness.routeNativeElement?.querySelector('a[aria-current="location"]')?.getAttribute('href'),
     ).toBe('/workspace/attendance');

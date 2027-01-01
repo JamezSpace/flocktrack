@@ -40,42 +40,47 @@ const exact: IsActiveMatchOptions = {
   fragment: 'ignored',
 };
 
-const oversight = ['leadership', 'attendance_manager'];
+const oversight = ['attendance.check_ins.read'];
 const workspaceNavigation = [
-  { label: 'Overview', icon: 'lucideHouse', route: '/workspace', roles: oversight },
-  { label: 'Attendance', icon: 'lucideCalendar', route: '/workspace/attendance', roles: oversight },
+  { label: 'Overview', icon: 'lucideHouse', route: '/workspace', permissions: oversight },
+  {
+    label: 'Attendance',
+    icon: 'lucideCalendar',
+    route: '/workspace/attendance',
+    permissions: oversight,
+  },
   {
     label: 'Check-in',
     icon: 'lucideUserRoundCheck',
     route: '/workspace/check-in',
-    roles: ['check_in_operator'],
+    permissions: ['attendance.check_ins.record'],
   },
-  { label: 'People', icon: 'lucideUsers', route: '/workspace/people', roles: oversight },
+  { label: 'People', icon: 'lucideUsers', route: '/workspace/people', permissions: oversight },
   {
     label: 'Follow-up',
     icon: 'lucideHeartHandshake',
     route: '/workspace/follow-up',
-    roles: [...oversight, 'follow_up_officer'],
+    permissions: [...oversight, 'attendance.check_ins.reconcile'],
   },
   {
     label: 'Invitations',
     icon: 'lucideMail',
     route: '/workspace/invitations',
-    roles: ['admin'],
+    permissions: ['identity.invitations.read'],
     group: 'Identity management',
   },
   {
     label: 'Reference data',
     icon: 'lucideDatabase',
     route: '/workspace/reference-data',
-    roles: ['admin'],
+    permissions: ['people.reference_data.manage'],
     group: 'System configuration',
   },
   {
     label: 'Service configuration',
     icon: 'lucideCalendarClock',
     route: '/workspace/service-configuration',
-    roles: ['admin'],
+    permissions: ['attendance.service_types.read'],
     group: 'System configuration',
   },
 ].map((item) => ({
@@ -84,8 +89,10 @@ const workspaceNavigation = [
   match: item.route === '/workspace/attendance' ? { ...exact, paths: 'subset' as const } : exact,
 }));
 
-function navigationFor(roles: string[]) {
-  return workspaceNavigation.filter((item) => item.roles.some((code) => roles.includes(code)));
+function navigationFor(permissions: string[]) {
+  return workspaceNavigation.filter((item) =>
+    item.permissions.some((code) => permissions.includes(code)),
+  );
 }
 
 @Injectable({ providedIn: 'root' })
@@ -93,11 +100,10 @@ class WorkspaceNavigation {
   private readonly auth = inject(AuthService);
   readonly items = computed(() => {
     const state = this.auth.state();
-    if (state.status === AuthStateEnum.READY)
-      return navigationFor(state.identity.roles.map((role) => role.code));
+    if (state.status === AuthStateEnum.READY) return navigationFor(state.identity.permissions);
 
     return environment.bypassAuth && state.status === AuthStateEnum.UNAUTHENTICATED
-      ? navigationFor(['attendance_manager', 'check_in_operator'])
+      ? navigationFor([...oversight, 'attendance.check_ins.record'])
       : [];
   });
 

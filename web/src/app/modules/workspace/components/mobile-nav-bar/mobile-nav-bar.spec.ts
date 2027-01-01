@@ -10,7 +10,7 @@ describe('MobileBottomNavComponent', () => {
       providers: [provideRouter([{ path: '**', children: [] }])],
     });
     const fixture = TestBed.createComponent(MobileBottomNavComponent);
-    fixture.componentRef.setInput('items', navigationFor(['attendance_manager', 'check_in_operator']));
+    fixture.componentRef.setInput('items', navigationFor(['attendance.check_ins.read', 'attendance.check_ins.record']));
     fixture.detectChanges();
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/workspace/attendance/services/123/check-ins?filter=all');
