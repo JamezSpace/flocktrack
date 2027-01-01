@@ -58,9 +58,9 @@ describe('My check-ins', () => {
     expect(page.querySelector('nav [aria-current="page"]')?.textContent?.trim()).toBe(
       'My check-ins',
     );
-    const history = page.querySelector('button[aria-label="Reversal history"]');
+    const history = page.querySelector('button[aria-label="Correction history"]');
     expect(history?.querySelector('ng-icon[name="lucideHistory"]')).toBeTruthy();
-    expect(history?.textContent).toContain('Reversal history');
+    expect(history?.textContent).toContain('Correction history');
   });
 
   it('shows historical dates and statuses without actions for a recorder without request permission', async () => {
@@ -68,8 +68,8 @@ describe('My check-ins', () => {
     expect(page.textContent).toContain('Jan 3, 2027');
     expect(page.textContent).toContain('8:12 AM');
     expect(page.textContent).toContain('Closed');
-    expect(page.textContent).toContain('Reversal pending');
-    expect(page.textContent).toContain('Reversed');
+    expect(page.textContent).toContain('Correction pending');
+    expect(page.textContent).toContain('Removed');
     expect(page.querySelector('tbody button')).toBeNull();
   });
   it('submits one reason from the attendee menu and refreshes the closed register', async () => {
@@ -80,6 +80,9 @@ describe('My check-ins', () => {
     await fixture.whenStable();
     document.querySelector<HTMLButtonElement>('button[hlmDropdownMenuItem]')!.click();
     await fixture.whenStable();
+    expect(document.querySelector('hlm-sheet-content')?.textContent).toContain(
+      "Request the removal of this check-in from the service's attendance record.",
+    );
     const reason = document.querySelector<HTMLTextAreaElement>('hlm-sheet-content textarea')!;
     const send = [...document.querySelectorAll<HTMLButtonElement>('hlm-sheet-content button')].find(
       (b) => b.textContent.includes('Submit request'),
@@ -99,8 +102,8 @@ describe('My check-ins', () => {
     http.expectOne(url).flush([{ ...row, status: 'PENDING' }]);
     await fixture.whenStable();
     expect(page.querySelector('tbody button')).toBeNull();
-    expect(success).toHaveBeenCalledWith('Reversal requested. Attendance remains valid until approved.');
-    expect(page.textContent).not.toContain('Reversal requested');
+    expect(success).toHaveBeenCalledWith('Correction requested. Attendance remains valid until approved.');
+    expect(page.textContent).not.toContain('Correction requested');
     success.mockRestore();
   });
 });

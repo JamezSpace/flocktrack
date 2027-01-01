@@ -23,8 +23,8 @@
       }
     }
   </header>
-  @if(audit.isLoading()){<p role="status">Loading reversal history…</p>}
-  @else if(audit.error()){<p role="alert">Reversal history unavailable. {{errorMessage(audit.error())}}
+  @if(audit.isLoading()){<p role="status">Loading correction history…</p>}
+  @else if(audit.error()){<p role="alert">Correction history unavailable. {{errorMessage(audit.error())}}
     <button hlmBtn variant="link" (click)="refreshRegister()">Retry</button></p>}
   @if (register.isLoading()) {
   <hlm-card class="mt-5 rounded-xl">
@@ -298,7 +298,7 @@
     }
     @if(latest().get(record.id); as item){
       <span class="block text-xs font-semibold" [class.text-destructive]="record.reversed">
-        {{!record.reversed ? 'Reversal ' + reversals.labels[item.status].toLowerCase() : 'Reversed · ' + reversals.labels[item.status]}}
+        {{!record.reversed ? 'Correction ' + reversals.labels[item.status].toLowerCase() : 'Removed · ' + reversals.labels[item.status]}}
       </span>
     }
   </ng-template>
@@ -331,9 +331,9 @@
     @let auditRow = latest().get(record.id);
     @if(auditRow){
       <div class="grid gap-1 border-t px-4 py-3 whitespace-normal wrap-anywhere text-sm sm:px-5">
-        <strong>{{ auditRow.status === 'DIRECT' ? 'Direct reversal' : 'Reversal request · ' + reversals.labels[auditRow.status] }}</strong>
+        <strong>{{ auditRow.status === 'DIRECT' ? 'Manager correction' : 'Correction request · ' + reversals.labels[auditRow.status] }}</strong>
         <p class="text-muted-foreground">
-          {{ auditRow.status === 'DIRECT' ? 'Reversed' : 'Requested' }} by {{ auditRow.initiatedByName }}
+          {{ auditRow.status === 'DIRECT' ? 'Removed' : 'Requested' }} by {{ auditRow.initiatedByName }}
           · {{ auditRow.initiatedAt | date: 'MMM d, y · h:mm a' : '+0100' }}
         </p>
         <p class="whitespace-pre-wrap">{{ auditRow.reason }}</p>
@@ -349,11 +349,11 @@
       @if(auditRow?.status === 'PENDING'){
         @if(auditRow && auditRow.isEffective && reversals.canDecide(auditRow)){
           <button hlmBtn variant="destructive" size="sm" class="mx-4 mb-3"
-            (click)="dialog.open('approve',auditRow.id,record.name,service.name)">Approve reversal</button>
+            (click)="dialog.open('approve',auditRow.id,record.name,service.name)">Approve correction</button>
         }
       } @else if(reversals.canReverse() && (!auditRow || auditRow.isEffective)){
         <button hlmBtn variant="destructive" size="sm" class="mx-4 mb-3"
-          (click)="dialog.open('reverse',record.id,record.name,service.name)">Reverse check-in</button>
+          (click)="dialog.open('reverse',record.id,record.name,service.name)">Remove check-in</button>
       }
     }
   </ng-template>

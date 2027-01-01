@@ -70,7 +70,7 @@ export class AttendanceOverview {
     'Overview',
     'History',
     ...(this.attendanceService.canListSessions() ? ['Services'] : []),
-    ...(this.reversals.canReadAll() ? ['Reversals'] : []),
+    ...(this.reversals.canReadAll() ? ['Corrections'] : []),
   ]);
   protected readonly selectedView = signal('Overview');
   protected readonly query = signal('');

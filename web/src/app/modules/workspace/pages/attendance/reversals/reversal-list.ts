@@ -51,7 +51,7 @@ export class ReversalList {
   protected readonly oversight = computed(
     () => !this.operator() && this.api.canReadAll() && !this.api.canReview(),
   );
-  protected readonly filters = ['All records', 'Pending', 'Reversed', 'Rejected'] as const;
+  protected readonly filters = ['All records', 'Pending', 'Removed', 'Rejected'] as const;
   protected readonly filter = signal<(typeof this.filters)[number]>('All records');
   protected readonly history = signal(false);
   readonly queue = input<ReturnType<ReversalService['reviewQueue']>>();
@@ -75,7 +75,7 @@ export class ReversalList {
     switch (this.filter()) {
       case 'Pending':
         return rows.filter((row) => row.status === 'PENDING');
-      case 'Reversed':
+      case 'Removed':
         return rows.filter((row) => row.status === 'APPROVED' || row.status === 'DIRECT');
       case 'Rejected':
         return rows.filter((row) => row.status === 'REJECTED');
@@ -125,7 +125,7 @@ export class ReversalList {
       await this.api.submit(action, row.id, reason);
       sheet.close();
       if (!this.queue()) this.requests.reload();
-      toast.success(action === 'approve' ? 'Reversal approved.' : 'Request rejected.');
+      toast.success(action === 'approve' ? 'Correction approved.' : 'Request rejected.');
       this.changed.emit();
     } catch (error) {
       this.error.set(reversalError(error));

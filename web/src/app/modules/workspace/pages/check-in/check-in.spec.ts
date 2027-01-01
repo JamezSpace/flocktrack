@@ -142,7 +142,7 @@ describe('CheckIn', () => {
     await Promise.resolve();
     await fixture.whenStable();
     expect(page.textContent).toContain('Ada checked in');
-    expect(page.textContent).not.toContain('Request reversal');
+    expect(page.textContent).not.toContain('Request correction');
     expect(page.querySelector('[role="status"] ng-icon[name="lucideCheck"]')).not.toBeNull();
     expect(page.querySelector('input')!.value).toBe('');
   });

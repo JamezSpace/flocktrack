@@ -31,12 +31,12 @@
             hlmBtn
             class="shrink-0 max-sm:size-9 max-sm:p-0"
             variant="outline"
-            aria-label="Reversal history"
-            title="Reversal history"
+            aria-label="Correction history"
+            title="Correction history"
             (click)="history.set(true)"
           >
             <ng-icon name="lucideHistory" size="1.25rem" aria-hidden="true" />
-            <span class="hidden sm:inline">Reversal history</span>
+            <span class="hidden sm:inline">Correction history</span>
           </button>
         }
       </div>
@@ -131,7 +131,7 @@
                               class="whitespace-nowrap"
                             >
                               <ng-icon name="lucideHistory" />
-                              Request reversal
+                              Request correction
                             </button>
                           </hlm-dropdown-menu>
                         </ng-template>
@@ -160,7 +160,10 @@
   >
     <span aria-hidden="true" class="mx-auto h-1 w-11 rounded-full bg-border"></span>
     <hlm-sheet-header class="p-0">
-      <h2 hlmSheetTitle class="font-display text-xl font-semibold">Request reversal</h2>
+      <h2 hlmSheetTitle class="font-display text-xl font-semibold">Request correction</h2>
+      <p class="text-sm text-muted-foreground">
+        Request the removal of this check-in from the service's attendance record.
+      </p>
       @if (selected(); as row) {
         <div class="mt-1 rounded-lg border bg-muted/60 p-2">
           <p class="font-semibold">{{ row.attendeeName }}</p>
@@ -174,7 +177,7 @@
       }
     </hlm-sheet-header>
     <label class="grid gap-1.5 font-medium">
-      <span>Reason <span class="text-destructive" aria-hidden="true">*</span></span>
+      <span>Reason for correction <span class="text-destructive" aria-hidden="true">*</span></span>
       <textarea
         hlmTextarea
         #field

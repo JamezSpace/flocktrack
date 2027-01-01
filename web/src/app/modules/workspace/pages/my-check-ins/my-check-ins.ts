@@ -17,8 +17,8 @@ import type { RecordedCheckIn } from '../attendance/data/attendance-register';
 
 const presentation = {
   CHECKED_IN: { label: 'Checked in', tone: 'bg-(--success-soft) text-(--success)' },
-  PENDING: { label: 'Reversal pending', tone: 'bg-(--warning-soft) text-(--warning)' },
-  REVERSED: { label: 'Reversed', tone: 'bg-muted text-muted-foreground' },
+  PENDING: { label: 'Correction pending', tone: 'bg-(--warning-soft) text-(--warning)' },
+  REVERSED: { label: 'Removed', tone: 'bg-muted text-muted-foreground' },
   REJECTED: { label: 'Request rejected', tone: 'bg-(--danger-soft) text-(--danger)' },
   DUPLICATE: { label: 'Duplicate', tone: 'bg-muted text-muted-foreground' },
 };
@@ -88,7 +88,7 @@ export class MyCheckIns {
     try {
       await this.api.submit('request', row.checkInId, reason);
       sheet.close();
-      toast.success('Reversal requested. Attendance remains valid until approved.');
+      toast.success('Correction requested. Attendance remains valid until approved.');
       this.visits.reload();
     } catch (error) {
       this.error.set(reversalError(error));

@@ -6,7 +6,7 @@
         <p hlmAlertDialogDescription>{{ item.name }} · {{ item.service }}</p>
       </hlm-alert-dialog-header>
       <label class="grid gap-2 text-sm font-medium"
-        >Reason
+        >{{ item.action === 'reverse' ? 'Reason for correction' : 'Decision reason' }}
         <textarea
           hlmTextarea
           required

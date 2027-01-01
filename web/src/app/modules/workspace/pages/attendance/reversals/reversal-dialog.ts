@@ -25,9 +25,9 @@ export class ReversalDialog {
   readonly stale = output<void>();
   readonly saving = signal(false);
   protected readonly labels = {
-    request: 'Request reversal',
-    reverse: 'Reverse check-in',
-    approve: 'Approve reversal',
+    request: 'Request correction',
+    reverse: 'Remove check-in',
+    approve: 'Approve correction',
     reject: 'Reject request',
   };
   protected readonly target = signal<{

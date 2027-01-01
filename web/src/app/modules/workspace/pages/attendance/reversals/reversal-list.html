@@ -1,19 +1,19 @@
 <section [class]="operator() ? '' : 'my-3 rounded-xl border bg-card p-4'">
   @if (!operator() && !oversight()) {
-    <h2 class="mb-3 font-display text-2xl font-semibold tracking-tight">Reversal requests</h2>
+    <h2 class="mb-3 font-display text-2xl font-semibold tracking-tight">Correction requests</h2>
   }
   <header class="flex flex-wrap items-center justify-between gap-2">
     @if (operator()) {
       <h1 class="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-        Reversal history
+        Correction history
       </h1>
     } @else if (oversight()) {
       <div>
-        <h2 class="font-display text-2xl font-semibold tracking-tight">Attendance reversals</h2>
+        <h2 class="font-display text-2xl font-semibold tracking-tight">Attendance corrections</h2>
         <p class="text-muted-foreground">Monitor attendance corrections and their outcomes.</p>
       </div>
     } @else {
-      <div hlmButtonGroup aria-label="Reversal views">
+      <div hlmButtonGroup aria-label="Correction views">
         <button
           hlmBtn
           size="sm"
@@ -54,7 +54,7 @@
     </button>
   </header>
   @if (oversight()) {
-    <div role="group" aria-label="Reversal status" class="mt-4 flex flex-wrap gap-2 border-b pb-4">
+    <div role="group" aria-label="Correction status" class="mt-4 flex flex-wrap gap-2 border-b pb-4">
       @for (option of filters; track option) {
         <button
           hlmBtn
@@ -69,7 +69,7 @@
     </div>
   }
   @if (operator()) {
-    <p class="mt-1 mb-5 text-muted-foreground">Track your reversal requests and their outcomes.</p>
+    <p class="mt-1 mb-5 text-muted-foreground">Track your correction requests and their outcomes.</p>
   }
   @if (requests.isLoading()) {
     <p class="py-4" role="status">Loading requests…</p>
@@ -140,13 +140,13 @@
           }
         </article>
       } @empty {
-        <p class="py-6 text-center text-muted-foreground">No reversal history yet.</p>
+        <p class="py-6 text-center text-muted-foreground">No correction history yet.</p>
       }
     </div>
   } @else if (visible().length) {
     <div hlmTableContainer class="mt-5 rounded-md">
-      <table hlmTable aria-label="Reversal requests">
-        <thead hlmTHead class="bg-muted/60">
+      <table hlmTable aria-label="Correction requests">
+        <thead hlmTHead class="bg-muted/50">
           <tr hlmTr>
             <th hlmTh>Attendee</th>
             <th hlmTh class="hidden sm:table-cell">Service</th>
@@ -220,16 +220,16 @@
         aria-hidden="true"
       />
       @if (requests.value()?.length) {
-        <h3 class="text-lg font-semibold">No matching reversals</h3>
+        <h3 class="text-lg font-semibold">No matching corrections</h3>
         <p class="text-muted-foreground">Choose another status to see more records.</p>
       } @else {
-        <h3 class="text-lg font-semibold">No reversal records yet</h3>
+        <h3 class="text-lg font-semibold">No correction records yet</h3>
         <p class="text-muted-foreground">Attendance corrections will appear here.</p>
       }
     </div>
   } @else {
     <p class="py-6 text-center text-muted-foreground">
-      {{ history() ? 'No reversal history yet.' : 'No pending requests.' }}
+      {{ history() ? 'No correction history yet.' : 'No pending requests.' }}
     </p>
   }
 </section>
@@ -242,7 +242,7 @@
       @if (oversight()) {
         <hlm-sheet-header class="px-5 pt-5 pb-4">
           <h2 hlmSheetTitle class="font-display text-2xl font-semibold tracking-tight">
-            Reversal details
+            Correction details
           </h2>
         </hlm-sheet-header>
         <div
@@ -268,11 +268,11 @@
           </dl>
           @let direct = row.status === 'DIRECT';
           <section class="mt-5 space-y-3 border-t pt-4">
-            <h3>{{ direct ? 'Direct reversal' : 'Reversal request' }}</h3>
+            <h3>{{ direct ? 'Manager correction' : 'Correction request' }}</h3>
             <dl>
-              <dt>{{ direct ? 'Reversed by' : 'Requested by' }}</dt>
+              <dt>{{ direct ? 'Removed by' : 'Requested by' }}</dt>
               <dd>{{ row.initiatedByName }}</dd>
-              <dt>{{ direct ? 'Reversed at' : 'Requested at' }}</dt>
+              <dt>{{ direct ? 'Removed at' : 'Requested at' }}</dt>
               <dd>{{ row.initiatedAt | date: 'MMM d, y · h:mm a' : '+0100' }}</dd>
               <dt class="col-span-2">Reason</dt>
               <dd class="col-span-2 whitespace-pre-wrap">{{ row.reason }}</dd>
@@ -295,7 +295,7 @@
       } @else {
         <hlm-sheet-header class="px-5 pt-5 pb-4">
           <h2 hlmSheetTitle class="font-display text-2xl font-semibold tracking-tight">
-            {{ editable ? 'Review reversal' : 'Reversal details' }}
+            {{ editable ? 'Review correction' : 'Correction details' }}
           </h2>
           <p hlmSheetDescription class="mt-2 flex items-center gap-4">
             Status
@@ -306,7 +306,7 @@
         </hlm-sheet-header>
         <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5 wrap-anywhere">
           <dl
-            class="grid grid-cols-[35%_1fr] border-y text-base [&_dt]:text-muted-foreground [&>*]:border-b [&>*]:py-2 [&>*:nth-last-child(-n+2)]:border-0"
+            class="grid grid-cols-[35%_1fr] border-y text-base [&_dt]:text-muted-foreground *:border-b *:py-2 [&>*:nth-last-child(-n+2)]:border-0"
           >
             <dt>Attendee</dt>
             <dd class="font-semibold">{{ row.attendeeName }}</dd>
@@ -321,14 +321,14 @@
             <dd>{{ row.recordedAt | date: 'MMM d, y · h:mm a' : '+0100' }}</dd>
             <dt>Recorded by</dt>
             <dd>{{ row.recordedByName }}</dd>
-            <dt>{{ row.status === 'DIRECT' ? 'Reversed' : 'Requested' }} by</dt>
+            <dt>{{ row.status === 'DIRECT' ? 'Removed' : 'Requested' }} by</dt>
             <dd>{{ row.initiatedByName }}</dd>
-            <dt>{{ row.status === 'DIRECT' ? 'Reversed' : 'Requested' }} at</dt>
+            <dt>{{ row.status === 'DIRECT' ? 'Removed' : 'Requested' }} at</dt>
             <dd>{{ row.initiatedAt | date: 'MMM d, y · h:mm a' : '+0100' }}</dd>
           </dl>
           <div>
             <p class="mb-2 font-medium">
-              {{ row.status === 'DIRECT' ? 'Reversal reason' : 'Request reason' }}
+              {{ row.status === 'DIRECT' ? 'Reason for correction' : 'Request reason' }}
             </p>
             <p class="rounded-md border bg-muted/50 p-3 whitespace-pre-wrap">{{ row.reason }}</p>
           </div>
@@ -363,7 +363,7 @@
               <p class="mt-2 text-muted-foreground">
                 {{
                   row.isEffective
-                    ? 'Approval invalidates this check-in.'
+                    ? 'Approval removes this check-in from attendance totals.'
                     : 'Already reconciled as a duplicate. Only rejection is available.'
                 }}
               </p>
@@ -399,7 +399,7 @@
                   [disabled]="!!saving() || !reason().trim()"
                   (click)="decide('approve', sheet)"
                 >
-                  {{ saving() === 'approve' ? 'Approving…' : 'Approve reversal' }}
+                  {{ saving() === 'approve' ? 'Approving…' : 'Approve correction' }}
                 </button>
               }
             }

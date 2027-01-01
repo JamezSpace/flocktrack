@@ -97,7 +97,7 @@ describe('AttendanceOverview', () => {
     fixture.detectChanges();
     http.expectOne(endpoint + 'reversals').flush([]);
     await fixture.whenStable();
-    expect(page.textContent).toContain('No reversal records yet');
+    expect(page.textContent).toContain('No correction records yet');
   });
 
   it('loads pending counts on arrival and reuses the queue across tabs', async () => {
@@ -109,7 +109,7 @@ describe('AttendanceOverview', () => {
     await render(true);
     const tabs = page.querySelectorAll<HTMLButtonElement>('[aria-label="Attendance views"] button');
     const button = tabs[tabs.length - 1];
-    expect(button.textContent).toContain('Reversals');
+    expect(button.textContent).toContain('Corrections');
     expect(button.querySelector('[data-slot="badge"]')?.textContent.trim()).toBe('1');
     button.click();
     fixture.detectChanges();
@@ -167,7 +167,7 @@ describe('AttendanceOverview', () => {
     const { page, render, control, fixture } = setup(['read']);
     expect(page.textContent).toContain('Loading attendance');
     await render(true);
-    expect(page.textContent).not.toContain('Reversals');
+    expect(page.textContent).not.toContain('Corrections');
     expect(page.textContent).toContain('Midweek Service');
     expect(page.textContent).toContain('6:30 PM');
     expect(control()).toBeNull();

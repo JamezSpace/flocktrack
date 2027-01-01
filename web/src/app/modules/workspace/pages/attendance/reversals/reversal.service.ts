@@ -10,7 +10,7 @@ const labels = {
   PENDING: 'Pending',
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
-  DIRECT: 'Direct reversal',
+  DIRECT: 'Manager correction',
 };
 type Action = 'request' | 'approve' | 'reject' | 'reverse';
 interface Reversal {

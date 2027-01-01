@@ -7,7 +7,7 @@ import { AuthStateEnum } from '../../../../../platform/identity/enums/authState.
 import { stubLayoutApis } from '../../../testing/stub-layout-apis';
 import { ReversalList } from './reversal-list';
 
-describe('Reversal review', () => {
+describe('Correction review', () => {
   stubLayoutApis();
   const row = {
     id: 'request',
@@ -76,12 +76,12 @@ describe('Reversal review', () => {
   it('defaults to all outcomes and filters oversight records locally', async () => {
     const { page, fixture, http } = await setup(false, true);
     const filters = [
-      ...page.querySelectorAll<HTMLButtonElement>('[aria-label="Reversal status"] button'),
+      ...page.querySelectorAll<HTMLButtonElement>('[aria-label="Correction status"] button'),
     ];
     expect(filters[0].getAttribute('aria-pressed')).toBe('true');
     filters[2].click();
     fixture.detectChanges();
-    expect(page.textContent).toContain('No matching reversals');
+    expect(page.textContent).toContain('No matching corrections');
     filters[0].click();
     [...page.querySelectorAll('button')].find((b) => b.textContent.includes('Refresh'))!.click();
     fixture.detectChanges();
@@ -114,7 +114,7 @@ describe('Reversal review', () => {
       const { page, fixture, http } = await setup(false, true);
       const buttons = [...page.querySelectorAll('button')];
       buttons
-        .find((b) => b.textContent.trim() === (status === 'REJECTED' ? 'Rejected' : 'Reversed'))!
+        .find((b) => b.textContent.trim() === (status === 'REJECTED' ? 'Rejected' : 'Removed'))!
         .click();
       buttons.find((b) => b.textContent.includes('Refresh'))!.click();
       fixture.detectChanges();
@@ -137,7 +137,7 @@ describe('Reversal review', () => {
       await fixture.whenStable();
       const sheet = document.querySelector('hlm-sheet-content')!;
       expect([...sheet.querySelectorAll('h3')].map((h) => h.textContent.trim())).toEqual(
-        status === 'DIRECT' ? ['Direct reversal'] : ['Reversal request', 'Decision'],
+        status === 'DIRECT' ? ['Manager correction'] : ['Correction request', 'Decision'],
       );
       for (const text of [
         'Sam',
@@ -145,7 +145,7 @@ describe('Reversal review', () => {
         'Wrong attendee',
         'Dec 30, 2026',
         'Jan 1, 2027',
-        status === 'DIRECT' ? 'Direct reversal' : 'Verified',
+        status === 'DIRECT' ? 'Manager correction' : 'Verified',
       ])
         expect(sheet.textContent).toContain(text);
       expect(sheet.querySelector('textarea, hlm-sheet-footer')).toBeNull();
@@ -215,7 +215,7 @@ describe('Reversal review', () => {
       http.expectOne(url).flush([]);
       await fixture.whenStable();
       expect(success).toHaveBeenCalledExactlyOnceWith(
-        action === 'approve' ? 'Reversal approved.' : 'Request rejected.',
+        action === 'approve' ? 'Correction approved.' : 'Request rejected.',
       );
       success.mockRestore();
       expect(page.textContent).toContain('No pending requests');

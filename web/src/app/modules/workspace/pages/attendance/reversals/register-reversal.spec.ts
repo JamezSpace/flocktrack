@@ -89,7 +89,7 @@ describe('Service register reversals', () => {
     await load();
     page.querySelector<HTMLButtonElement>('ul[role=list] button')!.click();
     fixture.detectChanges();
-    expect(page.textContent).not.toContain('Reverse check-in');
+    expect(page.textContent).not.toContain('Remove check-in');
     expect(page.textContent).not.toContain('Add late check-in');
     expect(page.querySelector('dd')?.textContent.trim()).toBe('1');
     for (const label of [
@@ -108,12 +108,12 @@ describe('Service register reversals', () => {
     await load(true);
     page.querySelector<HTMLButtonElement>('tbody button')!.click();
     fixture.detectChanges();
-    expect(page.textContent).not.toContain('Reverse check-in');
+    expect(page.textContent).not.toContain('Remove check-in');
     expect(page.querySelector('dd')?.textContent?.trim()).toBe('0');
     for (const selector of ['tbody', 'ul[role=list]']) {
       const text = page.querySelector(selector)?.textContent;
       for (const label of [
-        'Direct reversal',
+        'Manager correction',
         'Late entry',
         'Registered',
         'Verified against register',
@@ -131,7 +131,7 @@ describe('Service register reversals', () => {
     page.querySelector<HTMLButtonElement>('tbody button')!.click();
     fixture.detectChanges();
     const reverse = [...page.querySelectorAll<HTMLButtonElement>('tbody button')].find((item) =>
-      item.textContent.includes('Reverse check-in'),
+      item.textContent.includes('Remove check-in'),
     )!;
     reverse.click();
     await fixture.whenStable();
@@ -151,7 +151,7 @@ describe('Service register reversals', () => {
     await load(true);
     expect(page.querySelector('dd')?.textContent?.trim()).toBe('0');
     expect(page.querySelector('tbody')?.textContent).toContain('Ada');
-    expect(page.querySelector('tbody')?.textContent).toContain('Direct reversal');
+    expect(page.querySelector('tbody')?.textContent).toContain('Manager correction');
     expect(page.querySelector('tbody')?.textContent).toContain('Officer');
   });
   it('leaves the register intact after a conflicting decision', async () => {

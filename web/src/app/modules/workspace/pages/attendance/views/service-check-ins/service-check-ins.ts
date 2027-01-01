@@ -150,7 +150,7 @@ export class ServiceCheckIns {
 
   protected refreshRegister(result?: Reversal) {
     this.inspectedId.set(null);
-    if (result) toast.success('Check-in reversed.');
+    if (result) toast.success('Check-in removed.');
     this.register.reload();
     this.audit.reload();
   }

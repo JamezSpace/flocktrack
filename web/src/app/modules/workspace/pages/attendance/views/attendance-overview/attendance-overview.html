@@ -22,7 +22,7 @@
           (click)="selectedView.set(view)"
         >
           {{ view }}
-          @if (view === 'Reversals' && queue.pendingCount(); as count) {
+          @if (view === 'Corrections' && queue.pendingCount(); as count) {
             <span hlmBadge class="bg-(--warning-soft) font-semibold text-(--warning)">
               {{ count }}
             </span>
@@ -32,7 +32,7 @@
     }
   </div>
 
-  @if (selectedView() === 'Reversals' && reversals.canReadAll()) {
+  @if (selectedView() === 'Corrections' && reversals.canReadAll()) {
     <app-reversal-list [queue]="queue" [occurrences]="history()" (changed)="refresh()" />
   } @else if (overview.isLoading()) {
     <p role="status" class="mt-6 text-sm text-muted-foreground">Loading attendance…</p>
