@@ -22,6 +22,7 @@ describe('MobileBottomNavComponent', () => {
       'Overview',
       'Attendance',
       'Check-in',
+      'My check-ins',
       'People',
       'Follow-up',
     ]);

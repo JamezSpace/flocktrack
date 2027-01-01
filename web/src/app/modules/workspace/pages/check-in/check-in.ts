@@ -250,7 +250,7 @@ export class CheckIn {
     this.formError.set('');
     try {
       await firstValueFrom(
-        this.api.post(this.endpoint('quick-check-ins', id), {
+        this.api.post<{ id: string }>(this.endpoint('quick-check-ins', id), {
           firstName: firstName.trim() || null,
           lastName: lastName.trim() || null,
           phoneNumber: phoneNumber.trim(),
@@ -293,7 +293,10 @@ export class CheckIn {
     this.pendingId.set(member.id);
     try {
       await firstValueFrom(
-        this.api.post(this.endpoint('check-ins', id), { id: member.id, kind: member.kind }),
+        this.api.post<{ id: string }>(this.endpoint('check-ins', id), {
+          id: member.id,
+          kind: member.kind,
+        }),
       );
       if (id !== this.currentId()) return;
       this.clearSearch();

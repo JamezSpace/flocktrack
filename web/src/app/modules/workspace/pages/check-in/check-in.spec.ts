@@ -40,7 +40,10 @@ describe('CheckIn', () => {
           useValue: {
             state: () => ({
               status: AuthStateEnum.READY,
-              identity: { permissions: ['attendance.check_ins.record'] },
+              identity: {
+                id: 'operator',
+                permissions: ['attendance.check_ins.record', 'attendance.reversals.request_own'],
+              },
             }),
           },
         },
@@ -139,6 +142,7 @@ describe('CheckIn', () => {
     await Promise.resolve();
     await fixture.whenStable();
     expect(page.textContent).toContain('Ada checked in');
+    expect(page.textContent).not.toContain('Request reversal');
     expect(page.querySelector('[role="status"] ng-icon[name="lucideCheck"]')).not.toBeNull();
     expect(page.querySelector('input')!.value).toBe('');
   });

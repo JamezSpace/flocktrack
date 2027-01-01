@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { activeAttendanceService } from '../../testing/attendance.fixture';
 import { resource } from '@angular/core';
 import { AttendanceService } from '../../pages/attendance/services/attendance.service';
@@ -29,6 +30,7 @@ describe('WorkspaceLayout', () => {
     await TestBed.configureTestingModule({
       imports: [WorkspaceLayout],
       providers: [
+        provideHttpClient(),
         {
           provide: AttendanceService,
           useValue: {

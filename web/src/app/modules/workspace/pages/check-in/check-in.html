@@ -21,7 +21,7 @@
           [service]="service"
           action="close"
           [disabled]="busy()"
-          (changed)="refresh($event)"
+          (changed)="refresh()"
         />
       }
     }
@@ -63,7 +63,7 @@
           [service]="service"
           action="open"
           [disabled]="busy()"
-          (changed)="refresh($event)"
+          (changed)="refresh()"
         />
       }
     } @else {

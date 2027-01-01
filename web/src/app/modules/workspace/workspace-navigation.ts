@@ -6,6 +6,7 @@ import {
   lucideDatabase,
   lucideHeartHandshake,
   lucideHouse,
+  lucideClipboardList,
   lucideMail,
   lucideUserRoundCheck,
   lucideUsers,
@@ -16,6 +17,7 @@ import { AuthService } from '../../platform/identity/services/auth/auth.service'
 
 const workspaceIcons = {
   lucideHouse,
+  lucideClipboardList,
   lucideCalendar,
   lucideCalendarClock,
   lucideHeartHandshake,
@@ -53,6 +55,12 @@ const workspaceNavigation = [
     label: 'Check-in',
     icon: 'lucideUserRoundCheck',
     route: '/workspace/check-in',
+    permissions: ['attendance.check_ins.record'],
+  },
+  {
+    label: 'My check-ins',
+    icon: 'lucideClipboardList',
+    route: '/workspace/my-check-ins',
     permissions: ['attendance.check_ins.record'],
   },
   { label: 'People', icon: 'lucideUsers', route: '/workspace/people', permissions: oversight },

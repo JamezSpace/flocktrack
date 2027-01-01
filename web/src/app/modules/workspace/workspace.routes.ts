@@ -31,6 +31,11 @@ const workspaceRoutes: Routes = [
                 loadComponent: () => import('./pages/follow-up/follow-up').then(page => page.FollowUp)
             },
             {
+                path: 'my-check-ins',
+                title: 'My check-ins',
+                loadComponent: () => import('./pages/my-check-ins/my-check-ins').then(page => page.MyCheckIns)
+            },
+            {
                 path: 'check-in',
                 title: 'Check-in Members',
                 loadComponent: () => import('./pages/check-in/check-in').then(page => page.CheckIn)

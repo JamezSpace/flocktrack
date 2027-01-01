@@ -1,0 +1,205 @@
+<section class="mx-auto w-full max-w-4xl py-3">
+  @if (history()) {
+    <button hlmBtn variant="link" class="mb-4 px-0 text-primary" (click)="history.set(false)">
+      <ng-icon name="lucideChevronLeft" size="1.25rem" aria-hidden="true" /> My check-ins
+    </button>
+    <app-reversal-list [operator]="true" />
+  } @else {
+    <header class="mb-4">
+      <nav hlmBreadcrumb aria-label="Breadcrumb" class="mb-3">
+        <ol hlmBreadcrumbList class="gap-1 text-sm">
+          <li hlmBreadcrumbItem>
+            <a
+              hlmBreadcrumbLink
+              link="/workspace/check-in"
+              class="text-primary underline underline-offset-2"
+              >Check-in</a
+            >
+          </li>
+          <li hlmBreadcrumbSeparator></li>
+          <li hlmBreadcrumbItem>
+            <span hlmBreadcrumbPage class="text-muted-foreground">My check-ins</span>
+          </li>
+        </ol>
+      </nav>
+      <div class="flex items-center gap-2 mt-6">
+        <h1 class="flex-1 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+          My check-ins
+        </h1>
+        @if (api.canRequest()) {
+          <button
+            hlmBtn
+            class="shrink-0 max-sm:size-9 max-sm:p-0"
+            variant="outline"
+            aria-label="Reversal history"
+            title="Reversal history"
+            (click)="history.set(true)"
+          >
+            <ng-icon name="lucideHistory" size="1.25rem" aria-hidden="true" />
+            <span class="hidden sm:inline">Reversal history</span>
+          </button>
+        }
+      </div>
+      <p class="text-muted-foreground">Check-ins recorded by you.</p>
+    </header>
+
+    @if (visits.isLoading()) {
+      <p role="status" class="py-4 text-muted-foreground">Loading check-ins…</p>
+    } @else if (visits.error()) {
+      <div role="alert" class="rounded-lg border bg-card p-4">
+        Could not load your check-ins.
+        <button hlmBtn variant="link" (click)="visits.reload()">Retry</button>
+      </div>
+    } @else {
+      @for (group of groups(); track group.service.occurrenceId) {
+        <section class="mb-6">
+          <div class="mb-3 flex items-center gap-2 rounded-lg border bg-card px-3 py-2.5">
+            <div class="min-w-0 flex-1">
+              <h2 class="font-semibold wrap-anywhere sm:text-lg">
+                {{ group.service.serviceName }}
+              </h2>
+              <p class="text-sm text-muted-foreground">
+                {{ group.service.serviceDate | date: 'mediumDate' }}
+              </p>
+            </div>
+
+            <div class="border-l ps-4">
+              <span
+                class="flex items-center gap-2 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                <span
+                  class="size-1.5 rounded-full bg-current"
+                  [class.text-primary]="group.service.open"></span>
+                  {{ group.service.open ? 'Open' : 'Closed' }}
+              </span>
+            </div>
+          </div>
+          <div hlmTableContainer class="rounded-lg border bg-card">
+            <table
+              hlmTable
+              class="text-xs sm:text-sm"
+              [attr.aria-label]="group.service.serviceName + ' check-ins'"
+            >
+              <thead hlmTHead class="bg-muted/50 text-muted-foreground">
+                <tr hlmTr>
+                  <th hlmTh>Attendee</th>
+                  <th hlmTh>Time</th>
+                  <th hlmTh>Status</th>
+                  <th hlmTh class="w-9"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody hlmTBody>
+                @for (row of group.rows; track row.checkInId) {
+                  <tr hlmTr>
+                    <td hlmTd class="whitespace-normal">
+                      <div class="flex items-center gap-2 font-semibold">
+                        <span
+                          class="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs text-muted-foreground max-[370px]:hidden"
+                          aria-hidden="true"
+                          >{{ row.attendeeName.charAt(0).toUpperCase() }}</span
+                        >
+                        <span class="wrap-anywhere">{{ row.attendeeName }}</span>
+                      </div>
+                    </td>
+                    <td hlmTd class="px-1 tabular-nums">
+                      <time [attr.datetime]="row.recordedAt">{{
+                        row.recordedAt | date: 'h:mm a' : '+0100'
+                      }}</time>
+                    </td>
+                    <td hlmTd class="px-1">
+                      <span
+                        class="inline-block rounded-full px-2 py-1 text-[11px] font-medium sm:text-xs"
+                        [class]="presentation[row.status].tone"
+                        >{{ presentation[row.status].label }}</span
+                      >
+                    </td>
+                    <td hlmTd class="px-1 text-end">
+                      @if (eligible(row)) {
+                        <button
+                          hlmBtn
+                          variant="ghost"
+                          size="icon-sm"
+                          [hlmDropdownMenuTrigger]="actions"
+                          [attr.aria-label]="'Actions for ' + row.attendeeName"
+                        >
+                          <ng-icon name="lucideEllipsis" />
+                        </button>
+                        <ng-template #actions>
+                          <hlm-dropdown-menu>
+                            <button
+                              hlmDropdownMenuItem
+                              (triggered)="open(row, sheet)"
+                              class="whitespace-nowrap"
+                            >
+                              <ng-icon name="lucideHistory" />
+                              Request reversal
+                            </button>
+                          </hlm-dropdown-menu>
+                        </ng-template>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      } @empty {
+        <p class="rounded-lg border bg-card p-6 text-center text-muted-foreground">
+          No check-ins to display.
+        </p>
+      }
+    }
+  }
+</section>
+
+<hlm-sheet #sheet="hlmSheet" side="bottom">
+  <hlm-sheet-content
+    *hlmSheetPortal
+    class="mx-auto max-h-[90dvh] max-w-lg gap-3 overflow-auto rounded-t-2xl px-4 pt-2 pb-6"
+    [showCloseButton]="!saving()"
+  >
+    <span aria-hidden="true" class="mx-auto h-1 w-11 rounded-full bg-border"></span>
+    <hlm-sheet-header class="p-0">
+      <h2 hlmSheetTitle class="font-display text-xl font-semibold">Request reversal</h2>
+      @if (selected(); as row) {
+        <div class="mt-1 rounded-lg border bg-muted/60 p-2">
+          <p class="font-semibold">{{ row.attendeeName }}</p>
+          <p hlmSheetDescription>
+            {{ row.serviceName }} · {{ row.serviceDate | date: 'mediumDate' }}
+            @if (row.recordedAt) {
+              · {{ row.recordedAt | date: 'h:mm a' : '+0100' }}
+            }
+          </p>
+        </div>
+      }
+    </hlm-sheet-header>
+    <label class="grid gap-1.5 font-medium">
+      <span>Reason <span class="text-destructive" aria-hidden="true">*</span></span>
+      <textarea
+        hlmTextarea
+        #field
+        rows="3"
+        required
+        maxlength="1000"
+        placeholder="Explain what happened…"
+        [value]="reason()"
+        (input)="reason.set(field.value)"
+        [disabled]="saving()"
+      ></textarea>
+    </label>
+    <p class="text-sm text-muted-foreground">Attendance remains valid until approved.</p>
+    @if (error()) {
+      <p role="alert" class="text-destructive">{{ error() }}</p>
+    }
+    <div class="mt-2 grid grid-cols-2 gap-3">
+      <button hlmBtn variant="outline" (click)="sheet.close()" [disabled]="saving()">Cancel</button>
+      @if (error()) {
+        <button hlmBtn (click)="sheet.close(); visits.reload()">Refresh</button>
+      } @else {
+        <button hlmBtn (click)="submit(sheet)" [disabled]="saving() || !reason().trim()">
+          {{ saving() ? 'Submitting…' : 'Submit request' }}
+        </button>
+      }
+    </div>
+  </hlm-sheet-content>
+</hlm-sheet>
