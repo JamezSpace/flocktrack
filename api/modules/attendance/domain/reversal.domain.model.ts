@@ -1,3 +1,5 @@
+import type { CheckInEntry } from "./attendance.model.ts";
+
 const ReversalStatus = {
     DIRECT: "DIRECT",
     PENDING: "PENDING",
@@ -30,6 +32,7 @@ interface ReversalFilter {
 }
 
 type ReversalDetails = CheckInReversal & {
+    entry?: CheckInEntry & { personId: string | null };
     occurrenceId: string;
     serviceName: string;
     attendeeName: string;

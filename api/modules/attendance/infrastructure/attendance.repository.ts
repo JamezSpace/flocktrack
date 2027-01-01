@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
-import { AttendanceConflict, type Candidate, type QuickContact, type RegistrationTask, type RegisterRow, type RecordedCheckIn } from "../domain/attendance.model.ts";
+import { IdentityAccessDenied } from "../../identity/application/errors/identity.errors.ts";
+import { AttendanceConflict, CheckInEntryType, type CheckInEntry, type Candidate, type QuickContact, type RegistrationTask, type RegisterRow, type RecordedCheckIn } from "../domain/attendance.model.ts";
 
 class AttendanceRepository {
     constructor(private readonly db: PoolClient) {}
@@ -32,6 +33,15 @@ class AttendanceRepository {
         if (!current || (expectedId && current.id !== expectedId))
             throw new AttendanceConflict("Check-in is not open for this occurrence.");
         return current;
+    }
+
+    async requireClosed(id: string) {
+        const { rowCount } = await this.db.query(`
+            SELECT id FROM attendance.service_occurrences
+            WHERE id = $1 AND status = 'SCHEDULED' AND closed_at <= clock_timestamp()
+            FOR SHARE
+        `, [id]);
+        if (!rowCount) throw new AttendanceConflict("Late recording requires a closed check-in.");
     }
 
     async lockSession(id: string) {
@@ -125,7 +135,10 @@ class AttendanceRepository {
         if (!person.rowCount) throw new AttendanceConflict("Person no longer available. Search again.");
     }
 
-    async record(occurrenceId: string, kind: Candidate["kind"], id: string, operator: string) {
+    async record(
+        occurrenceId: string, kind: Candidate["kind"], id: string, operator: string,
+        entry: CheckInEntry = { entryType: CheckInEntryType.REGULAR, lateReason: null }
+    ) {
         if (kind === "provisional") {
             const contact = await this.db.query(`
                 SELECT id FROM attendance.provisional_contacts
@@ -135,13 +148,24 @@ class AttendanceRepository {
         } else {
             await this.lockPerson(id);
         }
-        const { rows } = await this.db.query<{ id: string }>(`
-            INSERT INTO attendance.check_ins (service_occurrence_id, person_id, provisional_id, recorded_by)
-            VALUES ($1, $2, $3, $4)
-            ON CONFLICT DO NOTHING RETURNING id
-        `, [occurrenceId, kind === "registered" ? id : null, kind === "provisional" ? id : null, operator]);
-        if (!rows[0]) throw new AttendanceConflict("Already checked in for this service.");
-        return rows[0].id;
+        try {
+            const { rows } = await this.db.query<{ id: string }>(`
+                INSERT INTO attendance.check_ins (
+                    service_occurrence_id, person_id, provisional_id, recorded_by, entry_type, late_reason
+                ) VALUES ($1, $2, $3, $4, $5, $6)
+                ON CONFLICT DO NOTHING RETURNING id
+            `, [occurrenceId, kind === "registered" ? id : null, kind === "provisional" ? id : null,
+                operator, entry.entryType, entry.lateReason]);
+            if (!rows[0]) throw new AttendanceConflict("Already checked in for this service.");
+            return rows[0].id;
+        } catch (error) {
+            if (entry.entryType === CheckInEntryType.LATE && error && typeof error === "object" && "code" in error) {
+                if (error.code === "42501") throw new IdentityAccessDenied("Check-in permission denied.");
+                if (error.code === "23514" || error.code === "40001" || error.code === "40P01")
+                    throw new AttendanceConflict("Check-in could not be recorded. Refresh and try again.");
+            }
+            throw error;
+        }
     }
 
     async tasks() {
@@ -219,8 +243,18 @@ class AttendanceRepository {
     }
 
     async overview(id?: string) {
-        const { rows: services } = await this.db.query<{ id: string; name: string; date: string; scheduledStartAt: Date | null }>(`
-            SELECT id, name, scheduled_start_at AS "scheduledStartAt",
+        const { rows: services } = await this.db.query<{
+            id: string; name: string; date: string; scheduledStartAt: Date | null;
+            checkInStatus: "NOT_OPEN" | "OPEN" | "CLOSED" | null;
+            closedAt: Date | null;
+        }>(`
+            SELECT id, name, scheduled_start_at AS "scheduledStartAt", closed_at AS "closedAt",
+                CASE
+                    WHEN origin = 'LEGACY' THEN NULL
+                    WHEN closed_at <= clock_timestamp() THEN 'CLOSED'
+                    WHEN opened_at IS NOT NULL AND closed_at IS NULL THEN 'OPEN'
+                    ELSE 'NOT_OPEN'
+                END AS "checkInStatus",
                 coalesce((scheduled_start_at AT TIME ZONE 'Africa/Lagos')::date, original_date)::text AS date
             FROM attendance.service_occurrences
             WHERE CASE WHEN $1::uuid IS NULL THEN opened_at IS NOT NULL AND closed_at IS NULL ELSE id=$1 END
@@ -230,6 +264,7 @@ class AttendanceRepository {
         if (id && !occurrence) throw new AttendanceConflict("Occurrence unavailable.");
         const { rows } = await this.db.query<RegisterRow>(`
             SELECT c.id, c.person_id AS "personId", c.recorded_at AS "recordedAt",
+                   c.recorded_by AS "recordedById", c.entry_type AS "entryType", c.late_reason AS "lateReason",
                    concat_ws(' ', u.first_name, u.last_name) AS "recordedBy",
                    CASE WHEN p.id IS NULL THEN concat_ws(' ', q.first_name, q.middle_name, q.last_name)
                         ELSE concat_ws(' ', p.first_name, p.middle_name, p.last_name) END AS name
@@ -253,7 +288,7 @@ class AttendanceRepository {
 }
 
 type I_AttendanceRepository = Pick<AttendanceRepository,
-    "sessions" | "current" | "lockSession" | "delegated" | "delegate" | "transition" |
+    "sessions" | "requireClosed" | "current" | "lockSession" | "delegated" | "delegate" | "transition" |
     "recordedBy" | "search" | "createContact" | "record" | "tasks" | "reconcile" | "overview"
 >;
 

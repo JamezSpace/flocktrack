@@ -34,6 +34,10 @@ Pass `?occurrenceId=<uuid>` to pin a request and reject a stale selection. Witho
 target the single manually opened occurrence under a shared lock. No open occurrence yields 409.
 GET `/overview` returns the open occurrence or null, plus history. Add the same query parameter
 for a specific register. History includes zero-attendance sessions and separates same-day occurrences.
+The returned occurrence includes `checkInStatus` (NOT_OPEN, OPEN or CLOSED) and
+`closedAt` (stored ISO timestamp or null). Legacy occurrences without lifecycle records
+return null for both fields. Late recording requires CLOSED and a recorded closure time,
+even for an empty register outside the recent history window.
 Registration tasks and reconciliation remain cross-occurrence operations.
 
 GET `/sessions` lists controllable occurrences with times and open state. Managers see all
@@ -93,6 +97,76 @@ Both are limited to future unopened occurrences without attendance. GET /occurre
 serviceTypeId and inclusive local date filters from and until. It includes superseded and cancelled
 records for review. Use /sessions for the operational list.
 
+## Late check-ins
+
+Migration 019 extends `attendance.check_ins`. Existing rows and ordinary inserts default
+to `entry_type = REGULAR` with a null `late_reason`. A `LATE` entry documents verified
+presence omitted before manual closure. It requires a nonblank reason and one registered
+person or unresolved provisional contact. Only the attendance manager receives
+`attendance.check_ins.record_late`. Check-in control delegation confers no such permission.
+
+The database locks the occurrence for reading and requires an explicit `closed_at`.
+Neither elapsed scheduled time nor a legacy import without a recorded closure establishes
+that check-in closed. There is no age cutoff. A closed session rejects ordinary inserts.
+Recording a late entry leaves the session closed and does not affect any open service.
+
+The database verifies the active recorder's permission and stamps `recorded_at` with
+the actual insertion time. The recorder, timestamp, entry type and reason are immutable.
+The service date still determines attendance history and first-seen dates. Both entry
+types share effective uniqueness, reversal and reconciliation rules. Provisional entries
+create the usual registration tasks. Reconciliation preserves late-entry provenance
+even when it identifies a duplicate. Future eligibility calculations should use effective
+visits linked to verified people and the service date.
+
+### Recording API
+
+Late describes **when attendance was recorded**. The system makes no inference about
+arrival time. The manager must verify that the person attended before recording the visit.
+
+Both endpoints use the existing bearer authentication and require
+`attendance.check_ins.record_late`. The path ID is the closed occurrence UUID.
+An unrelated open occurrence is never selected or changed.
+
+- `POST /api/attendance/occurrences/:id/late-check-ins/search` accepts
+  `{"query":"Ada"}`. It uses the existing name, ID and normalized phone search.
+  Each candidate includes `id`, `name`, `kind`, `phoneSuffix` and `checkedIn` for this occurrence.
+- `POST /api/attendance/occurrences/:id/late-check-ins` returns HTTP 201 with
+  `{"id":"<check-in UUID>"}`. Provide exactly one of the following payload shapes.
+
+```json
+{
+    "kind": "registered",
+    "id": "a253f772-ac84-46ad-ba47-e9ec5eca81be",
+    "reason": "Attendance confirmed against the paper register."
+}
+```
+
+Use `"kind": "provisional"` with the unresolved contact UUID for an existing provisional
+attendee. When no record exists, provide a new contact instead.
+
+```json
+{
+    "contact": { "firstName": "Ada", "phoneNumber": "08031234588" },
+    "reason": "The operator verified the missed entry after closure."
+}
+```
+
+The reason is trimmed and must contain non-whitespace text within 1,000 characters.
+New contacts follow quick check-in name and phone rules. Contact creation and recording
+commit together. An existing phone match requires selecting the existing attendee.
+The API derives the recorder from the authenticated identity. Clients cannot assign
+the recording time, recorder, classification or approval state.
+
+`GET /api/attendance/overview?occurrenceId=<uuid>` requires `attendance.check_ins.read`
+and retains the existing register fields. Each effective row includes `entryType`
+(`REGULAR` or `LATE`), `lateReason` (null for regular records), `recordedAt` (ISO timestamp),
+`recordedBy` (display name) and `recordedById` (identity UUID). Refresh the selected
+register after recording. Reversals use the same check-in UUID and existing reversal rules.
+
+Invalid input returns 400 (`INVALID_INPUT` or `INVALID_CHECK_IN`). Missing authority
+returns 403. Unavailable occurrences, duplicate effective visits, phone conflicts and
+stale attendee selections return 409 (`CHECK_IN_CONFLICT`). Refresh the search before retrying.
+
 ## Check-in reversals
 
 Migration 017 adds requests and decisions in `attendance.check_in_reversals`.
@@ -149,6 +223,13 @@ records from the occurrence's reversal history, keyed by original check-in UUID.
 Reversed rows remain visible to authorized readers without increasing totals.
 If history fails to load, the register flags the incomplete audit and offers a retry.
 
+All register readers can inspect recording time, recorder and late-entry reason.
+The entry filter (All entries, Regular entries or Late entries) combines with name
+search and attendee classification before pagination. Filters affect the visible rows
+only. Overview, history and register totals count effective visits of both entry types.
+A reversed late entry keeps its recording reason separate from the reversal reason.
+The late badge describes recording time and says nothing about arrival time.
+
 ### My check-ins
 
 `GET /api/attendance/my-check-ins` requires `attendance.check_ins.record`. The server
@@ -181,7 +262,12 @@ they initiated. Register access alone grants no access to reversal reasons. The 
 endpoint accepts optional `status` (PENDING, APPROVED, REJECTED or DIRECT), `occurrenceId`
 and `checkInId` filters in combination. Use `GET /reversals?status=PENDING` for the queue.
 
-All writes and single-record reads return one object. Lists contain the same objects.
+All writes and single-record reads return one object. Lists contain the same core fields.
+For `GET /reversals?occurrenceId=<uuid>`, readers with both full reversal access and
+`attendance.check_ins.read` also receive an `entry` object with `entryType`, `lateReason`
+and `personId` from the original check-in. Operator-only requests omit this object.
+If entry metadata is unavailable, the register retains the audit row under All entries
+without guessing its recording type or classification.
 The immutable initiation fields are `id`, `checkInId`, `initiatedBy`, `initiatedAt` and `reason`.
 The `status` identifies the outcome. `reviewedBy`, `reviewedAt` and `reviewReason` are null
 for DIRECT and PENDING. Actor fields contain application user UUIDs and timestamps use ISO 8601.
@@ -205,7 +291,7 @@ a verified person. People has no eligibility calculation or approval threshold i
 ## Deployment and verification
 
 Run `pnpm test:attendance` from api for the isolated migration and Fastify integration suite.
-Deploy pending migrations through 018 using `pnpm migrate` with the previous API stopped.
+Deploy pending migrations through 019 using `pnpm migrate` with the previous API stopped.
 Allow a write pause for the stored generated column and replacement indexes. Deploy the
 updated attendance repository with 017 so older queries cannot count reversed visits.
 Existing history is never automatically opened. After migration configure a schedule or create

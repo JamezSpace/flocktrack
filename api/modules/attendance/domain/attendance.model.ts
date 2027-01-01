@@ -22,27 +22,44 @@ interface RegistrationTask extends QuickContact {
     personName: string | null;
 }
 
-interface RecordedCheckIn {
-    checkInId: string;
+const CheckInEntryType = {
+    REGULAR: "REGULAR",
+    LATE: "LATE"
+} as const;
+
+type CheckInEntry =
+    | { entryType: typeof CheckInEntryType.REGULAR; lateReason: null }
+    | { entryType: typeof CheckInEntryType.LATE; lateReason: string };
+
+type CheckIn = CheckInEntry & {
+    id: string;
     occurrenceId: string;
+    personId: string | null;
+    provisionalId: string | null;
+    recordedBy: string;
+    recordedAt: Date;
+    duplicateOf: string | null;
+    reversalId: string | null;
+    isEffective: boolean;
+};
+
+interface RecordedCheckIn extends Pick<CheckIn, "occurrenceId" | "recordedAt"> {
+    checkInId: string;
     serviceName: string;
     serviceDate: string;
     open: boolean;
     attendeeName: string;
-    recordedAt: Date;
     status: "CHECKED_IN" | "PENDING" | "REVERSED" | "REJECTED" | "DUPLICATE";
 }
 
-interface RegisterRow {
-    id: string;
+type RegisterRow = CheckInEntry & Pick<CheckIn, "id" | "personId" | "recordedAt"> & {
+    recordedById: string;
     name: string;
-    personId: string | null;
     recordedBy: string;
-    recordedAt: Date;
-}
+};
 
 class AttendanceConflict extends Error {}
 class InvalidCheckIn extends Error {}
 
-export { AttendanceConflict, InvalidCheckIn };
-export type { Candidate, QuickContact, RegistrationTask, RegisterRow, RecordedCheckIn };
+export { CheckInEntryType, AttendanceConflict, InvalidCheckIn };
+export type { CheckIn, CheckInEntry, Candidate, QuickContact, RegistrationTask, RegisterRow, RecordedCheckIn };

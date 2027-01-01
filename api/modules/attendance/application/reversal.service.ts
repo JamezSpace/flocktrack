@@ -15,6 +15,7 @@ function validateReason(reason: string) {
     const text = reason.trim();
     if (!text || text.includes("\0") || text.length > 1000)
         throw new InvalidReversal("Provide a reason of up to 1000 characters.");
+    
     return text;
 }
 
@@ -29,28 +30,37 @@ class ReversalService {
         const permission = [PermissionCode.READ_REVERSALS, PermissionCode.REVIEW_REVERSALS]
             .find(code => user.permissions.includes(code));
         requirePermission(user, permission ?? PermissionCode.REQUEST_OWN_REVERSALS);
-        return permission ? null : user.id;
+        
+        return {
+            initiator: permission ? null : user.id,
+            canReadRegister: !!permission && user.permissions.includes(PermissionCode.READ_CHECK_INS)
+        };
     }
 
     async list(uid: string, filter: ReversalFilter) {
         const scope = await this.readScope(uid);
-        return this.withTransaction(records => records.find(filter, scope));
+        
+        return this.withTransaction(records => records.find(filter, scope.initiator, scope.canReadRegister && !!filter.occurrenceId));
     }
 
     async details(uid: string, id: string) {
         const scope = await this.readScope(uid);
-        return this.withTransaction(records => records.details(id, scope));
+        
+        return this.withTransaction(records => records.details(id, scope.initiator));
     }
 
     async request(uid: string, checkInId: string, reason: string) {
         const user = await this.access.identity(uid);
         requirePermission(user, PermissionCode.REQUEST_OWN_REVERSALS);
         const text = validateReason(reason);
+        
         return this.withTransaction(async records => {
             const visit = await records.lockVisit({ checkInId });
+            
             if (!ReversalPolicy.canRequest(user, visit.recordedBy))
                 throw new IdentityAccessDenied("You can only request reversal of your own check-ins.");
             if (!visit.effective) throw new ReversalConflict();
+            
             return records.request(checkInId, user.id, text);
         });
     }
@@ -59,12 +69,14 @@ class ReversalService {
         const user = await this.access.identity(uid);
         requirePermission(user, PermissionCode.REVERSE_CHECK_INS);
         const text = validateReason(reason);
+        
         return this.withTransaction(async records => {
             const visit = await records.lockVisit({ checkInId });
             if (!visit.effective) throw new ReversalConflict();
             const [pending] = await records.find({ checkInId, status: ReversalStatus.PENDING }, null);
             if (!ReversalPolicy.canReverse(user, pending ?? null))
                 throw new IdentityAccessDenied("You cannot decide this request.");
+            
             return records.reverse(checkInId, user.id, text);
         });
     }
@@ -73,6 +85,7 @@ class ReversalService {
         const user = await this.access.identity(uid);
         requirePermission(user, PermissionCode.REVIEW_REVERSALS);
         const text = validateReason(reason);
+        
         return this.withTransaction(async records => {
             const visit = await records.lockVisit({ reversalId: id });
             const request = await records.details(id, null);
@@ -80,6 +93,7 @@ class ReversalService {
             if (!ReversalPolicy.canDecide(user, request))
                 throw new IdentityAccessDenied("You cannot decide your own request.");
             if (!visit.effective && decision === ReversalStatus.APPROVED) throw new ReversalConflict();
+            
             return records.decide(id, user.id, decision, text);
         });
     }

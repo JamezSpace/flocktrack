@@ -21,9 +21,12 @@ class ReversalRepository {
         return rows[0];
     }
 
-    async find(filter: ReversalFilter & { id?: string }, initiator: string | null) {
+    async find(filter: ReversalFilter & { id?: string }, initiator: string | null, includeEntry = false) {
+        const entry = includeEntry ? `
+            json_build_object('entryType', c.entry_type, 'lateReason', c.late_reason, 'personId', c.person_id) AS entry,
+        ` : "";
         const { rows } = await this.db.query<ReversalDetails>(`
-            SELECT r.id, r.check_in_id AS "checkInId", r.status, r.reason,
+            SELECT ${entry} r.id, r.check_in_id AS "checkInId", r.status, r.reason,
                 r.initiated_by AS "initiatedBy", r.initiated_at AS "initiatedAt",
                 r.reviewed_by AS "reviewedBy", r.reviewed_at AS "reviewedAt",
                 r.review_reason AS "reviewReason", c.is_effective AS "isEffective",

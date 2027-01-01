@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import Fastify from "fastify";
+import { CheckInEntryType } from "../modules/attendance/domain/attendance.model.ts";
 import { ReversalPolicy } from "../modules/attendance/domain/reversal.policy.ts";
 import { ReversalStatus } from "../modules/attendance/domain/reversal.domain.model.ts";
 import { PermissionCode } from "../modules/identity/domain/enum/permission.enum.ts";
@@ -59,6 +60,8 @@ test("legacy groups preserve every check-in, audit link, task and non-Sunday dat
         JOIN attendance.service_types t ON t.id=o.service_type_id
         WHERE o.origin='LEGACY' AND o.scheduled_start_at IS NULL AND o.scheduled_end_at IS NULL ORDER BY c.id`);
     assert.deepEqual(migrated, beforeMigration);
+    assert.deepEqual(await rows("SELECT DISTINCT entry_type,late_reason FROM attendance.check_ins"),
+        [{ entry_type: CheckInEntryType.REGULAR, late_reason: null }]);
     assert.equal((await rows("SELECT id FROM attendance.service_occurrences WHERE origin='LEGACY'")).length, 3);
     assert.equal((await rows("SELECT * FROM attendance.registration_tasks")).length, 2);
 });
@@ -459,7 +462,10 @@ test("reversal API scopes history, validates reasons and serializes competing re
     for (const decision of ["approve", "reject"])
         await call("POST", detail + "/" + decision, "LEADERSHIP", 403, reason);
     assert.deepEqual(await call("GET", detail, operator, 200), pending);
-    assert.deepEqual(await call("GET", "reversals?status=PENDING&occurrenceId=" + event, manager, 200), [pending]);
+    assert.deepEqual(await call("GET", "reversals?status=PENDING&occurrenceId=" + event, manager, 200),
+        [{ ...pending, entry: { entryType: "REGULAR", lateReason: null, personId: person.id } }]);
+    const [ownRequest] = await call("GET", "reversals?occurrenceId=" + event, operator, 200);
+    assert.equal("entry" in ownRequest, false);
     await call("POST", detail + "/approve", operator, 403, reason);
     await call("POST", detail + "/reject", manager, 400, { reason: " " });
     const rejected = await call("POST", detail + "/reject", manager, 200, { reason: "Attendance verified" });
@@ -580,4 +586,210 @@ test("my check-ins lists only the authenticated recorder's visits across open an
     await call("POST", path + "/close", manager, 204);
     await reverse(visit, lead);
     assert.deepEqual(await mine(), [{ ...initial[0], open: false, status: "REVERSED" }]);
+});
+
+async function late(event, recorder, reason, personId = person.id, provisionalId = null) {
+    const [visit] = await rows(`INSERT INTO attendance.check_ins
+        (service_occurrence_id,recorded_by,entry_type,late_reason,person_id,provisional_id,recorded_at)
+        VALUES ($1,$2,$3,$4,$5,$6,'2000-01-01') RETURNING *`,
+    [event, recorder, CheckInEntryType.LATE, reason, personId, provisionalId]);
+    return visit;
+}
+
+test("late entries require explicit closure, active manager permission and immutable provenance", async () => {
+    const lead = await actor(manager);
+    const op = await actor(operator);
+    const event = await reversalEvent();
+    const reason = "Confirmed presence with usher";
+    const invalid = { code: "23514" };
+    const [legacy] = await rows("SELECT id FROM attendance.service_occurrences WHERE origin='LEGACY' LIMIT 1");
+    await assert.rejects(late(legacy.id, lead, reason), invalid);
+    await assert.rejects(late(person.id, lead, reason), { code: "23503" });
+    await assert.rejects(late(event, lead, reason), invalid);
+    await rows("UPDATE attendance.service_occurrences SET opened_at=now(),opened_by=$2 WHERE id=$1", [event, lead]);
+    await assert.rejects(late(event, lead, reason), invalid);
+    await assert.rejects(rows(`INSERT INTO attendance.check_ins(service_occurrence_id,person_id,recorded_by,late_reason)
+        VALUES ($1,$2,$3,'Unexpected')`, [event, person.id, op]), invalid);
+    const regular = await repository.record(event, "registered", person.id, op);
+    await rows("UPDATE attendance.service_occurrences SET closed_at=clock_timestamp(),closed_by=$2 WHERE id=$1", [event, lead]);
+    await assert.rejects(late(event, lead, reason), { code: "23505" });
+    await assert.rejects(rows("UPDATE attendance.check_ins SET entry_type='LATE',late_reason='Edited' WHERE id=$1", [regular]), invalid);
+    await reverse(regular, lead);
+    await assert.rejects(repository.record(event, "registered", person.id, op), invalid);
+    const grants = await rows(`SELECT r.code FROM identity.roles r JOIN identity.role_permissions rp ON rp.role_id=r.id
+        JOIN identity.permissions p ON p.id=rp.permission_id WHERE p.code=$1`, [PermissionCode.RECORD_LATE_CHECK_INS]);
+    assert.deepEqual(grants, [{ code: manager }]);
+    for (const uid of [operator, admin, "LEADERSHIP"])
+        await assert.rejects(late(event, await actor(uid), reason), { code: "42501" });
+    await rows("UPDATE identity.users SET status='PENDING' WHERE id=$1", [lead]);
+    try {
+        await assert.rejects(late(event, lead, reason), { code: "42501" });
+    } finally {
+        await rows("UPDATE identity.users SET status='ACTIVE' WHERE id=$1", [lead]);
+    }
+    for (const text of [null, "", " \n\t "]) await assert.rejects(late(event, lead, text), invalid);
+    await assert.rejects(late(event, lead, reason, person.id, contact.id), invalid);
+    const visit = await late(event, lead, reason);
+    assert.equal(visit.recorded_by, lead);
+    assert.equal(visit.late_reason, reason);
+    const [session] = await rows("SELECT closed_at FROM attendance.service_occurrences WHERE id=$1", [event]);
+    assert.ok(session.closed_at && visit.recorded_at >= session.closed_at);
+    await assert.rejects(rows("UPDATE attendance.check_ins SET late_reason='Changed' WHERE id=$1", [visit.id]), invalid);
+    await assert.rejects(rows("UPDATE attendance.check_ins SET recorded_by=$2 WHERE id=$1", [visit.id, op]), /history/);
+    const total = async () => (await repository.overview(event)).history.find(row => row.id === event).checkedIn;
+    assert.equal(await total(), 1);
+    await reverse(visit.id, lead);
+    assert.equal(await total(), 0);
+    assert.equal((await rows("SELECT late_reason FROM attendance.check_ins WHERE id=$1", [visit.id]))[0].late_reason, reason);
+});
+
+test("old closed services support provisional late attendance, tasks, reversal and reconciliation", async () => {
+    const lead = await actor(manager);
+    const [{ id: event }] = await rows(`INSERT INTO attendance.service_occurrences
+        (service_type_id,name,original_date,origin,scheduled_start_at,scheduled_end_at,opened_at,closed_at,opened_by,closed_by)
+        SELECT id,'Past gathering','2001-01-01','ONE_OFF','2001-01-01 09:00Z','2001-01-01 11:00Z',
+            '2001-01-01 08:30Z','2001-01-01 11:30Z',$1,$1 FROM attendance.service_types
+        WHERE code='sunday-service' RETURNING id`, [lead]);
+    const phone = "+2348031234599";
+    const id = await repository.createContact({ firstName: "Ada", phoneNumber: phone });
+    const task = async () => (await repository.tasks()).find(row => row.id === id);
+    const record = () => late(event, lead, "Verified from paper register", null, id);
+    const initial = await record();
+    assert.equal((await task()).firstSeen, "2001-01-01");
+    await assert.rejects(record(), { code: "23505" });
+    await reverse(initial.id, lead);
+    assert.equal(await task(), undefined);
+    const replacement = await record();
+    await rows("INSERT INTO people.phone_numbers(person_id,phone_number,is_primary) VALUES ($1,$2,false)", [person.id, phone]);
+    await db.transaction(tx => new AttendanceRepository(client(tx)).reconcile(id, person.id, lead));
+    assert.equal(await task(), undefined);
+    const [linked] = await rows("SELECT * FROM attendance.check_ins WHERE id=$1", [replacement.id]);
+    assert.deepEqual(linked, { ...replacement, person_id: person.id });
+    assert.equal((await repository.overview(event)).checkIns.length, 1);
+    await assert.rejects(record(), { code: "23514" });
+    await assert.rejects(late(event, lead, "Already linked"), { code: "23505" });
+});
+
+test("late recording API requires permission and closure, preserves lifecycle and prevents duplicate submissions", async () => {
+    const event = await reversalEvent();
+    const path = "occurrences/" + event;
+    const latePath = path + "/late-check-ins";
+    const register = "overview?occurrenceId=" + event;
+    const attendee = { kind: "registered", id: person.id };
+    const input = { ...attendee, reason: "  Verified from paper register  " };
+    const query = { query: person.id };
+    const op = await actor(operator);
+    await call("POST", latePath, manager, 409, input);
+    await call("POST", latePath + "/search", manager, 409, query);
+    await call("POST", "occurrences/" + person.id + "/late-check-ins", manager, 409, input);
+    const cancelled = "occurrences/" + await reversalEvent();
+    await call("POST", cancelled + "/cancel", admin, 200, { reason: "Cancelled gathering" });
+    await call("POST", cancelled + "/late-check-ins", manager, 409, input);
+    await call("PUT", path + "/delegations/" + op, manager, 204);
+    await call("POST", path + "/open", operator, 204);
+    await call("POST", latePath, manager, 409, input);
+    await call("POST", path + "/close", operator, 204);
+    for (const uid of [operator, admin, "LEADERSHIP"]) {
+        await call("POST", latePath, uid, 403, input);
+        await call("POST", latePath + "/search", uid, 403, query);
+    }
+    for (const body of [attendee, ...["", " \n ", null, 123, "x".repeat(1001), "bad\0reason"].map(reason => ({ ...attendee, reason })),
+        { ...input, recordedBy: op }, { ...input, recordedAt: "2021-01-01" }, { ...input, contact: {} },
+        { ...input, kind: "other" }, { ...input, id: "unknown" }])
+        await call("POST", latePath, manager, 400, body);
+
+    const search = async () => (await call("POST", latePath + "/search", manager, 200, query))[0];
+    assert.equal((await search()).checkedIn, false);
+    const lifecycle = () => rows("SELECT * FROM attendance.service_occurrences WHERE id=$1", [event]);
+    const before = await lifecycle();
+    const competing = await Promise.all([1, 2].map(() => app.inject({
+        method: "POST", url: "/api/attendance/" + latePath, headers: { uid: manager }, payload: input
+    })));
+    assert.deepEqual(competing.map(r => r.statusCode).sort(), [201, 409]);
+    const { id } = competing.find(r => r.statusCode === 201).json();
+    assert.equal((await search()).checkedIn, true);
+    assert.deepEqual(await lifecycle(), before);
+    await call("GET", register, operator, 403);
+    const { checkIns, history } = await call("GET", register, "LEADERSHIP", 200);
+    assert.equal(checkIns.length, 1);
+    assert.equal(checkIns[0].id, id);
+    assert.equal(checkIns[0].entryType, "LATE");
+    assert.equal(checkIns[0].lateReason, input.reason.trim());
+    assert.equal(checkIns[0].recordedBy, "Test User");
+    assert.equal(checkIns[0].recordedById, await actor(manager));
+    assert.ok(Date.parse(checkIns[0].recordedAt) >= before[0].closed_at.getTime());
+    assert.equal(history.find(row => row.id === event).checkedIn, 1);
+    await call("POST", "check-ins/" + id + "/reverse", manager, 200, { reason: "Incorrect identity" });
+    assert.equal((await call("GET", register, manager, 200)).checkIns.length, 0);
+    const [audit] = await call("GET", "reversals?occurrenceId=" + event, "LEADERSHIP", 200);
+    assert.equal(audit.checkInId, id);
+    assert.deepEqual(audit.entry, { entryType: "LATE", lateReason: input.reason.trim(), personId: person.id });
+    await call("POST", latePath, manager, 201, input);
+    assert.deepEqual(await lifecycle(), before);
+});
+
+test("late provisional recording rolls back new contacts and supports follow-up, reversal and reconciliation", async () => {
+    const event = await reversalEvent();
+    const path = "occurrences/" + event;
+    const endpoint = path + "/late-check-ins";
+    const register = async () => (await call("GET", "overview?occurrenceId=" + event, manager, 200)).checkIns;
+    await call("POST", path + "/open", manager, 204);
+    await call("POST", "check-ins", operator, 201, { kind: "provisional", id: contact.id });
+    const [regular] = await register();
+    assert.equal(regular.entryType, "REGULAR");
+    assert.equal(regular.lateReason, null);
+    await call("POST", path + "/close", manager, 204);
+    const query = { query: "08031234588" };
+    const input = { contact: { lastName: "Ada", phoneNumber: query.query }, reason: "Missed during recording" };
+    const search = () => call("POST", endpoint + "/search", manager, 200, query);
+    await call("POST", endpoint, manager, 400, { ...input, contact: { phoneNumber: query.query } });
+    await db.exec(`CREATE FUNCTION fail_late_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'Test rollback' USING ERRCODE='23514'; END; $$;
+        CREATE TRIGGER fail_late AFTER INSERT ON attendance.check_ins
+        FOR EACH ROW EXECUTE FUNCTION fail_late_insert();`);
+    try {
+        await call("POST", endpoint, manager, 409, input);
+    } finally {
+        await db.exec("DROP TRIGGER fail_late ON attendance.check_ins; DROP FUNCTION fail_late_insert()");
+    }
+    assert.deepEqual(await search(), []);
+    assert.deepEqual(await register(), [regular]);
+    const first = await call("POST", endpoint, manager, 201, input);
+    await call("POST", endpoint, manager, 409, input);
+    const [candidate] = await search();
+    assert.equal(candidate.kind, "provisional");
+    assert.equal(candidate.checkedIn, true);
+    const task = async () => (await call("GET", "registration-tasks", manager, 200)).find(t => t.id === candidate.id);
+    assert.equal((await task()).visits, 1);
+    const existing = { id: candidate.id, kind: candidate.kind, reason: input.reason };
+    await call("POST", endpoint, manager, 409, existing);
+    await call("POST", "check-ins/" + first.id + "/reverse", manager, 200, { reason: "Wrong contact" });
+    assert.equal(await task(), undefined);
+    const { id } = await call("POST", endpoint, manager, 201, existing);
+    await rows("INSERT INTO people.phone_numbers(person_id,phone_number,is_primary) VALUES ($1,'+2348031234588',false)", [person.id]);
+    await call("POST", "reconcile", manager, 204, { provisionalId: candidate.id, personId: person.id });
+    assert.equal(await task(), undefined);
+    const visits = await register();
+    assert.equal(visits.length, 2);
+    const linked = visits.find(row => row.id === id);
+    assert.equal(linked.personId, person.id);
+    assert.equal(linked.entryType, "LATE");
+    assert.equal(linked.lateReason, input.reason);
+    await call("POST", endpoint, manager, 409, existing);
+});
+
+test("register reports the stored lifecycle independently of attendance or history", async () => {
+    const event = await reversalEvent();
+    const [legacy] = await rows("SELECT id FROM attendance.service_occurrences WHERE origin='LEGACY' LIMIT 1");
+    const lifecycle = async id => {
+        const { occurrence } = await call("GET", "overview?occurrenceId=" + id, manager, 200);
+        return [occurrence.checkInStatus, occurrence.closedAt];
+    };
+    assert.deepEqual(await lifecycle(legacy.id), [null, null]);
+    assert.deepEqual(await lifecycle(event), ["NOT_OPEN", null]);
+    await call("POST", "occurrences/" + event + "/open", manager, 204);
+    assert.deepEqual(await lifecycle(event), ["OPEN", null]);
+    await call("POST", "occurrences/" + event + "/close", manager, 204);
+    const [stored] = await rows("SELECT closed_at FROM attendance.service_occurrences WHERE id=$1", [event]);
+    assert.deepEqual(await lifecycle(event), ["CLOSED", stored.closed_at.toISOString()]);
 });

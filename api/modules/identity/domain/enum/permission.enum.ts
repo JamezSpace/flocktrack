@@ -24,6 +24,7 @@ const PermissionCode = {
     REVERSE_CHECK_INS: "attendance.reversals.direct",
     READ_REVERSALS: "attendance.reversals.read",
     REVIEW_REVERSALS: "attendance.reversals.review",
+    RECORD_LATE_CHECK_INS: "attendance.check_ins.record_late",
     RECORD_CHECK_INS: "attendance.check_ins.record",
     READ_CHECK_INS: "attendance.check_ins.read",
     RECONCILE_CHECK_INS: "attendance.check_ins.reconcile",
