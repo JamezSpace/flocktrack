@@ -12,6 +12,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowLeft,
+  lucideCalendar,
   lucideChevronLeft,
   lucideChevronRight,
   lucideEllipsis,
@@ -23,8 +24,9 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { createPageArray, HlmPaginationImports } from '@spartan-ng/helm/pagination';
+import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { hlmH3 } from '@spartan-ng/helm/typography';
+import { hlmH2 } from '@spartan-ng/helm/typography';
 import { AttendanceService } from '../../services/attendance.service';
 
 
@@ -37,6 +39,7 @@ import { AttendanceService } from '../../services/attendance.service';
     HlmCardImports,
     HlmInputGroupImports,
     HlmSelectImports,
+    HlmTableImports,
     HlmPaginationImports,
     NgIcon,
     NgTemplateOutlet,
@@ -48,6 +51,7 @@ import { AttendanceService } from '../../services/attendance.service';
   viewProviders: [
     provideIcons({
       lucideArrowLeft,
+      lucideCalendar,
       lucideChevronLeft,
       lucideChevronRight,
       lucideEllipsis,
@@ -63,7 +67,7 @@ export class ServiceCheckIns {
   });
   private readonly serviceId = computed(() => this.routeParams().get('serviceId') ?? undefined);
 
-  readonly hlmH3 = hlmH3;
+  readonly hlmH2 = hlmH2;
   readonly PAGE_SIZE = 5;
 
   protected readonly register = this.attendanceService.createRegisterResource(this.serviceId);
@@ -75,10 +79,6 @@ export class ServiceCheckIns {
     { value: 'all', label: 'All classifications' },
     { value: 'Registered', label: 'Registered' },
     { value: 'Provisional', label: 'Provisional' },
-    { value: 'Visitor', label: 'Visitor' },
-    { value: 'Member', label: 'Member' },
-    { value: 'Worker', label: 'Worker' },
-    { value: 'Leader', label: 'Leader' },
   ];
   protected readonly sortOrderOptions = [
     { value: 'newest', label: 'Newest first' },
@@ -111,7 +111,7 @@ export class ServiceCheckIns {
           record.name.toLowerCase().includes(query) &&
           (classification === 'all' || record.classification === classification),
       )
-      .sort((first, second) => direction * first.time.localeCompare(second.time));
+      .sort((first, second) => direction * (Date.parse(first.recordedAt) - Date.parse(second.recordedAt)));
   });
 
   protected readonly currentPage = linkedSignal({ source: this.records, computation: () => 1 });

@@ -1,4 +1,4 @@
-<div class="mx-auto w-full max-w-6xl  sm:py-3">
+<div class="mx-auto w-full max-w-6xl sm:py-3">
   <nav hlmBreadcrumb aria-label="Breadcrumb" class="hidden sm:block">
     <ol hlmBreadcrumbList class="gap-1 text-sm">
       <li hlmBreadcrumbItem>
@@ -11,18 +11,12 @@
     </ol>
   </nav>
 
-  <header class="my-2.75 flex items-start gap-3 sm:gap-4">
+  <header class="my-4 flex items-center gap-3">
     <a hlmBtn variant="outline" size="icon" routerLink="/workspace/attendance" aria-label="Back to attendance"
-      class="mt-1.5 size-7.5 bg-card">
+      class="size-8 bg-card sm:hidden">
       <ng-icon name="lucideArrowLeft" aria-hidden="true" />
     </a>
-
-    <div>
-      <h3 [class]="hlmH3 + ' font-display tracking-tight'">
-        Service check-ins
-      </h3>
-      <p class="text-muted-foreground">Browse check-ins recorded for this service.</p>
-    </div>
+    <h1 [class]="hlmH2 + ' font-display tracking-tight'">Service check-ins</h1>
   </header>
 
   @if (register.isLoading()) {
@@ -39,13 +33,40 @@
     </div>
   </hlm-card>
   } @else if (service(); as service) {
+  <p class="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground sm:text-base">
+    <strong class="text-foreground">{{ service.name }}</strong>
+    <span aria-hidden="true">·</span>
+    <time class="inline-flex items-center gap-2" [attr.datetime]="service.date">
+      <ng-icon name="lucideCalendar" aria-hidden="true" />{{ service.dateLabel }}
+    </time>
+    <span aria-hidden="true">·</span>
+    <span>{{ service.timeframe || (service.timeLabel ? 'Starts ' + service.timeLabel : 'Scheduled time unavailable') }}</span>
+  </p>
+
+  <hlm-card class="mt-5 rounded-lg border py-3 ring-0">
+    <dl aria-label="Attendance summary" class="grid grid-cols-3 divide-x text-xs text-muted-foreground sm:text-base">
+      <div class="px-2.5 sm:px-6">
+        <dt>Total present</dt>
+        <dd class="mt-1 text-2xl font-bold text-foreground tabular-nums sm:text-3xl">{{ service.checkedIn }}</dd>
+      </div>
+      <div class="px-2.5 sm:px-6">
+        <dt>Registered</dt>
+        <dd class="mt-1 text-2xl font-bold text-foreground tabular-nums sm:text-3xl">{{ service.checkedIn - service.provisionalCount }}</dd>
+      </div>
+      <div class="px-2.5 sm:px-6">
+        <dt>Provisional</dt>
+        <dd class="mt-1 text-2xl font-bold text-(--warning) tabular-nums sm:text-3xl">{{ service.provisionalCount }}</dd>
+      </div>
+    </dl>
+  </hlm-card>
+
   <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:gap-3" role="group" aria-label="Check-in filters">
     <hlm-input-group class="h-8 rounded-lg bg-card sm:flex-1 dark:bg-muted/65">
       <hlm-input-group-addon class="ps-3">
         <ng-icon name="lucideSearch" aria-hidden="true" />
       </hlm-input-group-addon>
-      <input #memberSearch hlmInputGroupInput type="search" aria-label="Search by member name"
-        placeholder="Search by member name…" class="h-full pe-3 text-lg sm:text-base md:text-base"
+      <input #memberSearch hlmInputGroupInput type="search" aria-label="Search by attendee name"
+        placeholder="Search by attendee name…" class="h-full pe-3 text-lg sm:text-base md:text-base"
         [value]="searchQuery()" (input)="searchQuery.set(memberSearch.value)" />
     </hlm-input-group>
 
@@ -82,46 +103,46 @@
     </div>
   </div>
 
-  <section class="mt-5">
-    <hlm-card class="gap-0 rounded-xl border py-0 ring-0">
-      <div class="hidden w-full overflow-x-auto lg:block">
-        <table class="w-full min-w-[39rem] text-left text-base">
+  <section class="@container/register mt-5">
+    <hlm-card class="gap-0 overflow-hidden rounded-lg border py-0 ring-0">
+      <div hlmTableContainer class="hidden @min-[38rem]/register:block">
+        <table hlmTable class="text-sm @min-[46rem]/register:text-base">
           <caption class="sr-only">
             Check-in records for
             {{
             service.name
             }}
           </caption>
-          <thead class="bg-muted/60 text-sm text-muted-foreground">
-            <tr>
-              <th scope="col" class="px-5 py-3 font-medium">Member</th>
-              <th scope="col" class="px-4 py-3 font-medium">Classification</th>
-              <th scope="col" class="px-4 py-3 font-medium whitespace-nowrap">Check-in time</th>
-              <th scope="col" class="px-4 py-3 font-medium whitespace-nowrap">Recorded by</th>
-              <th scope="col" class="w-14"><span class="sr-only">Details</span></th>
+          <thead hlmTHead class="bg-muted/60 text-sm">
+            <tr hlmTr>
+              <th hlmTh scope="col" class="ps-5">Attendee</th>
+              <th hlmTh scope="col">Recorded at</th>
+              <th hlmTh scope="col">Recorded by</th>
+              <th hlmTh scope="col">Record type</th>
+              <th hlmTh scope="col" class="w-14"><span class="sr-only">Details</span></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-border">
+          <tbody hlmTBody>
             @for (record of pageRecords(); track record.id) {
-            <tr class="hover:bg-muted/30">
-              <th scope="row" class="px-5 py-1 font-semibold">
+            <tr hlmTr>
+              <td hlmTd class="ps-5 py-3 font-semibold whitespace-normal">
                 <div class="flex items-center gap-3">
                   <ng-container [ngTemplateOutlet]="avatar"
                     [ngTemplateOutletContext]="{ $implicit: record.initials }" />
                   {{ record.name }}
                 </div>
-              </th>
-              <td class="px-4 py-3">
-                <ng-container [ngTemplateOutlet]="badge"
-                  [ngTemplateOutletContext]="{ $implicit: record.classification }" />
               </td>
-              <td class="px-4 py-3 whitespace-nowrap tabular-nums">
-                <time [attr.datetime]="service.date + 'T' + record.time">{{
+              <td hlmTd class="tabular-nums">
+                <time [attr.datetime]="record.recordedAt">{{
                   record.timeLabel
                   }}</time>
               </td>
-              <td class="px-4 py-3">{{ record.recordedBy }}</td>
-              <td class="pe-3">
+              <td hlmTd class="whitespace-normal">{{ record.recordedBy }}</td>
+              <td hlmTd>
+                <ng-container [ngTemplateOutlet]="badge"
+                  [ngTemplateOutletContext]="{ $implicit: record.classification }" />
+              </td>
+              <td hlmTd class="pe-3">
                 <button hlmBtn type="button" variant="ghost" size="icon-sm" class="cursor-pointer rounded-md"
                   [attr.aria-label]="'Inspect check-in for ' + record.name"
                   [attr.aria-expanded]="inspectedId() === record.id" [attr.aria-controls]="
@@ -132,8 +153,8 @@
               </td>
             </tr>
             @if (inspectedId() === record.id) {
-            <tr [id]="'desktop-check-in-' + record.id">
-              <td colspan="5">
+            <tr hlmTr [id]="'desktop-check-in-' + record.id">
+              <td hlmTd colspan="5">
                 <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: record }" />
               </td>
             </tr>
@@ -144,7 +165,7 @@
       </div>
 
       @if (records().length) {
-      <ul role="list" class="divide-y divide-border lg:hidden">
+      <ul role="list" class="divide-y divide-border @min-[38rem]/register:hidden">
         @for (record of pageRecords(); track record.id) {
         <li>
           <div class="flex items-center gap-3 px-3 py-2.5">
@@ -152,10 +173,11 @@
             <div class="min-w-0 flex-1">
               <p class="text-base leading-tight font-semibold">{{ record.name }}</p>
               <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                <time class="tabular-nums" [attr.datetime]="service.date + 'T' + record.time">{{ record.timeLabel
+                <time class="tabular-nums" [attr.datetime]="record.recordedAt">{{ record.timeLabel
                   }}</time>
                 <ng-container [ngTemplateOutlet]="badge"
                   [ngTemplateOutletContext]="{ $implicit: record.classification }" />
+                <span>Recorded by {{ record.recordedBy }}</span>
               </div>
             </div>
             <button hlmBtn type="button" variant="ghost" size="icon" class="cursor-pointer rounded-md"
@@ -185,13 +207,18 @@
       </div>
       }
 
+    </hlm-card>
       @if (records().length) {
-      <footer hlmCardFooter class="flex-wrap justify-center gap-x-4 gap-y-2 py-2.5 sm:justify-between">
-        <p role="status" class="text-xs text-muted-foreground tabular-nums">
-          Showing {{ pageOffset() + 1 }}–{{ pageOffset() + pageRecords().length }} of {{ records().length }}
+      <footer class="flex flex-wrap items-center justify-between gap-2 px-1 py-3">
+        <p role="status" class="text-sm text-muted-foreground tabular-nums">
+          @if (pageCount() > 1) {
+          Showing {{ pageOffset() + 1 }}–{{ pageOffset() + pageRecords().length }} of
+          }
+          {{ records().length }}
           {{ records().length === 1 ? 'check-in' : 'check-ins' }}
         </p>
 
+        @if (pageCount() > 1) {
         <nav hlmPagination aria-label="Check-in pages" class="sm:mx-0 sm:w-auto">
           <ul hlmPaginationContent>
             <li hlmPaginationItem>
@@ -224,9 +251,9 @@
             </li>
           </ul>
         </nav>
+        }
       </footer>
       }
-    </hlm-card>
   </section>
 
   <ng-template #avatar let-initials>
@@ -251,8 +278,8 @@
       <div>
         <dt class="text-muted-foreground">Check-in date and time</dt>
         <dd class="mt-0.5 font-medium">
-          <time [attr.datetime]="service.date + 'T' + record.time">
-            {{ service.dateLabel }} · {{ record.timeLabel }}
+          <time [attr.datetime]="record.recordedAt">
+            {{ record.dateLabel }} · {{ record.timeLabel }}
           </time>
         </dd>
       </div>

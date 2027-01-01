@@ -22,18 +22,23 @@ describe('ActiveService', () => {
     };
     const card = fixture.nativeElement as HTMLElement;
 
+    fixture.componentRef.setInput('open', false);
     fixture.componentRef.setInput('service', service);
     fixture.detectChanges();
 
+    expect(card.textContent).toContain('Check-in not open');
+    expect(card.querySelector('.pulse-dot')).toBeNull();
     expect(card.querySelector('h3')?.textContent?.trim()).toBe('Midweek Service');
     expect(card.querySelector('time[datetime="2026-12-09"]')?.textContent?.trim()).toBe(
       'Dec 9, 2026',
     );
     expect(card.querySelector('time[datetime="18:30"]')?.textContent?.trim()).toBe('6:30 PM');
 
+    fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('service', { ...service, name: 'Prayer Service' });
     fixture.detectChanges();
 
+    expect(card.textContent).toContain('Check-in open');
     expect(card.querySelector('h3')?.textContent?.trim()).toBe('Prayer Service');
   });
 });

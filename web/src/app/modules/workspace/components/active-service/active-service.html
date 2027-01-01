@@ -9,8 +9,10 @@
       <div
         class="inline-flex items-center gap-1.5 rounded-full bg-black/50 px-2 py-1 text-[11px] leading-none font-medium"
       >
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span>Active Service</span>
+        @if (open()) {
+          <span class="pulse-dot" aria-hidden="true"></span>
+        }
+        <span>{{ open() ? 'Check-in open' : 'Check-in not open' }}</span>
       </div>
       <h3 [class]="hlmH4 + ' mt-1.5 mb-1.5'">{{ details.name }}</h3>
       <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
@@ -28,4 +30,4 @@
 
     <ng-content select="[activeServiceAction]" />
   </div>
-</hlm-card> 
+</hlm-card>

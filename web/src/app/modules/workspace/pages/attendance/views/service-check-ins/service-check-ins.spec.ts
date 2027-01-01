@@ -4,10 +4,10 @@ import { ActivatedRoute, convertToParamMap, type ParamMap, provideRouter } from 
 import { BehaviorSubject } from 'rxjs';
 import { stubLayoutApis } from '../../../../testing/stub-layout-apis';
 import {
-  activeAttendanceService,
   type AttendanceCheckIn,
   type AttendanceServiceRegister,
 } from '../../data/attendance-register';
+import { activeAttendanceService } from '../../../../testing/attendance.fixture';
 import { AttendanceService } from '../../services/attendance.service';
 import { ServiceCheckIns } from './service-check-ins';
 
@@ -18,15 +18,19 @@ describe('ServiceCheckIns', () => {
   let fixture: ComponentFixture<ServiceCheckIns>;
   let nativeElement: HTMLElement;
   let routeParams: BehaviorSubject<ParamMap>;
-  let responses: Map<string, (abortSignal: AbortSignal) => Promise<AttendanceServiceRegister | null>>;
+  let responses: Map<
+    string,
+    (abortSignal: AbortSignal) => Promise<AttendanceServiceRegister | null>
+  >;
 
-  const serviceParamMap = convertToParamMap({ serviceId: 'sunday-service' });
+  const serviceParamMap = convertToParamMap({ serviceId: activeAttendanceService.id });
   const olderCheckIn: AttendanceCheckIn = {
     id: 'grace-okafor',
     name: 'Grace Okafor',
     initials: 'GO',
-    classification: 'Member',
-    time: '09:00',
+    classification: 'Registered',
+    recordedAt: '2026-11-30T09:00:00+01:00',
+    dateLabel: 'Nov 30, 2026',
     timeLabel: '9:00 AM',
     recordedBy: 'Admin',
   };
@@ -81,7 +85,8 @@ describe('ServiceCheckIns', () => {
             createRegisterResource: (serviceId: () => string | undefined) =>
               resource({
                 params: serviceId,
-                loader: async ({ params, abortSignal }) => responses.get(params)?.(abortSignal) ?? null,
+                loader: async ({ params, abortSignal }) =>
+                  responses.get(params)?.(abortSignal) ?? null,
               }),
           },
         },
@@ -103,7 +108,9 @@ describe('ServiceCheckIns', () => {
     expect(breadcrumb?.querySelector('a[hlmBreadcrumbLink]')?.getAttribute('href')).toBe(
       '/workspace/attendance',
     );
-    expect(breadcrumb?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('Check-ins');
+    expect(breadcrumb?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
+      'Check-ins',
+    );
 
     const searchInput = nativeElement.querySelector<HTMLInputElement>('input[type="search"]');
     const accessibleName =
@@ -115,10 +122,10 @@ describe('ServiceCheckIns', () => {
       'button#check-in-sort[role="combobox"]',
     );
 
-    expect(accessibleName).toBe('Search by member name');
-    expect(nativeElement.querySelector('label[for="check-in-classification"]')?.textContent).toContain(
-      'Classification',
-    );
+    expect(accessibleName).toBe('Search by attendee name');
+    expect(
+      nativeElement.querySelector('label[for="check-in-classification"]')?.textContent,
+    ).toContain('Classification');
     expect(classification?.textContent?.trim()).toContain('All classifications');
     expect(nativeElement.querySelector('label[for="check-in-sort"]')?.textContent).toContain(
       'Sort by check-in time',
@@ -126,6 +133,12 @@ describe('ServiceCheckIns', () => {
     expect(sort?.textContent?.trim()).toContain('Newest first');
 
     const rows = dataRows();
+    expect(
+      Array.from(nativeElement.querySelectorAll('table[hlmTable] thead[hlmTHead] th[hlmTh]'), (cell) => cell.textContent?.trim()),
+    ).toEqual(['Attendee', 'Recorded at', 'Recorded by', 'Record type', 'Details']);
+    expect(nativeElement.querySelectorAll('dl[aria-label="Attendance summary"] dd')).toHaveLength(
+      3,
+    );
     expect(rows.length).toBeGreaterThan(1);
     expect(rows[0].textContent).toContain('Oluwaseun Adeyemi');
     expect(rows[rows.length - 1].textContent).toContain('Daniel Tunde');
@@ -203,6 +216,7 @@ describe('ServiceCheckIns', () => {
     searchInput!.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
+    expect(nativeElement.querySelector('nav[aria-label="Check-in pages"]')).toBeNull();
     expect(dataRows()).toHaveLength(1);
     expect(dataRows()[0].textContent).toContain('Daniel Tunde');
 
@@ -214,10 +228,7 @@ describe('ServiceCheckIns', () => {
   });
 
   it('filters check-ins by classification', async () => {
-    await chooseOption(
-      'button#check-in-classification[role="combobox"]',
-      'Worker',
-    );
+    await chooseOption('button#check-in-classification[role="combobox"]', 'Provisional');
 
     expect(dataRows()).toHaveLength(1);
     expect(dataRows()[0].textContent).toContain('Aisha Ibrahim');
@@ -239,9 +250,7 @@ describe('ServiceCheckIns', () => {
     let previous = pagination?.querySelector<HTMLButtonElement>(
       'button[aria-label="Go to previous page"]',
     );
-    let next = pagination?.querySelector<HTMLButtonElement>(
-      'button[aria-label="Go to next page"]',
-    );
+    let next = pagination?.querySelector<HTMLButtonElement>('button[aria-label="Go to next page"]');
 
     expect(pagination).not.toBeNull();
     expect(pageOne?.getAttribute('aria-current')).toBe('page');
@@ -303,10 +312,8 @@ describe('ServiceCheckIns', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(
-      pagination?.querySelector('button[aria-label="Page 1"][aria-current="page"]'),
-    ).not.toBeNull();
-    expect(pagination?.querySelector('button[aria-label="Page 2"]')).toBeNull();
+    expect(nativeElement.querySelector('nav[aria-label="Check-in pages"]')).toBeNull();
+    expect(nativeElement.querySelector('footer')?.textContent).toContain('1 check-in');
     expect(dataRows()).toHaveLength(1);
     expect(dataRows()[0].textContent).toContain('Daniel Tunde');
   });

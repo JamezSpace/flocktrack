@@ -21,5 +21,6 @@ type ActiveServiceDetails = Pick<
 })
 export class ActiveService {
   readonly service = input.required<ActiveServiceDetails>();
+  readonly open = input.required<boolean>();
   protected readonly hlmH4 = hlmH4;
 }

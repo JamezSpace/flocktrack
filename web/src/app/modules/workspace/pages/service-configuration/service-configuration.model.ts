@@ -75,6 +75,15 @@ const labelTime = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
 });
 
+function occurrenceTimeframe(start: Date, end: Date) {
+  return (
+    labelTime.format(start) +
+    ' – ' +
+    (localDate.format(start) === localDate.format(end) ? '' : labelDate.format(end) + ' ') +
+    labelTime.format(end)
+  );
+}
+
 function displayRow(entry: Entry, type: ServiceType | undefined) {
   const actions: Action[] = [];
   let cells: string[];
@@ -105,13 +114,7 @@ function displayRow(entry: Entry, type: ServiceType | undefined) {
   } else {
     const start = entry.scheduledStartAt && new Date(entry.scheduledStartAt);
     const end = entry.scheduledEndAt && new Date(entry.scheduledEndAt);
-    const range =
-      start && end
-        ? labelTime.format(start) +
-          ' – ' +
-          (localDate.format(start) === localDate.format(end) ? '' : labelDate.format(end) + ' ') +
-          labelTime.format(end)
-        : '—';
+    const range = start && end ? occurrenceTimeframe(start, end) : '—';
     cells = [
       entry.name,
       labelDate.format(start || new Date(entry.originalDate)),
@@ -131,5 +134,5 @@ function displayRow(entry: Entry, type: ServiceType | undefined) {
   return { entry, cells, status, actions };
 }
 
-export { tabs, weekdays, localDate, localTime, displayRow };
+export { tabs, weekdays, localDate, localTime, occurrenceTimeframe, displayRow };
 export type { ServiceType, Schedule, Occurrence, Entry, Action };

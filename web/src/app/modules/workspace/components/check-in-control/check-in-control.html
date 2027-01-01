@@ -1,0 +1,40 @@
+<button
+  hlmBtn
+  variant="outline"
+  type="button"
+  [disabled]="saving() || disabled()"
+  [class]="
+    overlay()
+      ? 'border-white/65 bg-black/35 text-white hover:bg-black/55 hover:text-white focus-visible:ring-white/70 dark:border-white/65 dark:bg-black/35 dark:hover:bg-black/55'
+      : ''
+  "
+  (click)="action() === 'close' ? confirm(confirmation) : submit()"
+>
+  @if (saving()) {
+    <hlm-spinner />
+  }
+  {{ action() === 'open' ? 'Open check-in' : 'Close check-in' }}
+</button>
+
+<hlm-alert-dialog #confirmation>
+  <hlm-alert-dialog-content *hlmAlertDialogPortal>
+    <hlm-alert-dialog-header>
+      <h2 hlmAlertDialogTitle>Close check-in?</h2>
+      <p hlmAlertDialogDescription>
+        Check-in for {{ service().name }} on {{ service().dateLabel }} at
+        {{ service().timeLabel }} cannot be reopened. Recorded attendance will be preserved.
+      </p>
+    </hlm-alert-dialog-header>
+    <hlm-alert-dialog-footer>
+      <button hlmAlertDialogCancel [disabled]="saving()">Cancel</button>
+      <button
+        hlmAlertDialogAction
+        variant="destructive"
+        [disabled]="saving()"
+        (click)="submit(confirmation)"
+      >
+        Close check-in
+      </button>
+    </hlm-alert-dialog-footer>
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>

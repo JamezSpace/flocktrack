@@ -1,9 +1,9 @@
 .classification-badge {
-  background-color: var(--secondary-soft);
-  color: var(--secondary-accent);
+  background-color: var(--warning-soft);
+  color: var(--warning);
 }
 
-.classification-badge[data-classification='Worker'] {
+.classification-badge[data-classification='Registered'] {
   background-color: color-mix(in srgb, var(--success) 9%, var(--surface));
   color: var(--success);
 }
