@@ -13,14 +13,25 @@ describe('Service register reversals', () => {
   const base = '/api/attendance/';
   const visit = {
     id: 'visit',
+    entryType: 'LATE',
+    lateReason: 'Verified against register',
     personId: 'registered',
     name: 'Ada',
     recordedAt: '2027-01-01T11:30:00Z',
     recordedBy: 'Officer',
   };
-  const occurrence = { id: 'one', date: '2027-01-01', scheduledStartAt: null, name: 'Gathering' };
+  const occurrence = {
+    id: 'one',
+    date: '2027-01-01',
+    scheduledStartAt: '2027-01-01T09:00:00Z',
+    name: 'Gathering',
+    checkInStatus: 'CLOSED',
+    closedAt: '2027-01-01T11:00:00Z',
+  };
   const direct = {
     id: 'audit',
+    entry: { entryType: visit.entryType, lateReason: visit.lateReason, personId: visit.personId },
+    initiatedAt: '2027-01-02T11:30:00Z',
     checkInId: 'visit',
     attendeeName: 'Ada',
     recordedAt: visit.recordedAt,
@@ -79,15 +90,37 @@ describe('Service register reversals', () => {
     page.querySelector<HTMLButtonElement>('ul[role=list] button')!.click();
     fixture.detectChanges();
     expect(page.textContent).not.toContain('Reverse check-in');
+    expect(page.textContent).not.toContain('Add late check-in');
+    expect(page.querySelector('dd')?.textContent.trim()).toBe('1');
+    for (const label of [
+      'Registered',
+      'Late entry',
+      'Verified against register',
+      'Officer',
+      '12:30 PM',
+      'Gathering',
+    ])
+      expect(page.textContent).toContain(label);
   });
 
   it('shows reversed visits in both layouts without counting them for leadership', async () => {
-    const { page, load } = await register(true);
+    const { fixture, page, load } = await register(true);
     await load(true);
+    page.querySelector<HTMLButtonElement>('tbody button')!.click();
+    fixture.detectChanges();
+    expect(page.textContent).not.toContain('Reverse check-in');
     expect(page.querySelector('dd')?.textContent?.trim()).toBe('0');
     for (const selector of ['tbody', 'ul[role=list]']) {
       const text = page.querySelector(selector)?.textContent;
-      expect(text).toContain('Direct reversal');
+      for (const label of [
+        'Direct reversal',
+        'Late entry',
+        'Registered',
+        'Verified against register',
+        'Incorrect person',
+        'Manager',
+      ])
+        expect(text).toContain(label);
       expect(text).toContain('Officer');
     }
   });

@@ -11,7 +11,11 @@ import {
   type Occurrence,
   type ServiceType,
 } from '../../service-configuration/service-configuration.model';
-import type { AttendanceServiceRegister, RecordedCheckIn } from '../data/attendance-register';
+import type {
+  AttendanceServiceRegister,
+  Candidate,
+  RecordedCheckIn,
+} from '../data/attendance-register';
 import type {
   AttendanceOverviewData,
   HistoryEntry,
@@ -22,7 +26,8 @@ import type {
 const endpoint = '/api/attendance/';
 type Summary = Pick<Occurrence, 'id' | 'name' | 'scheduledStartAt'>;
 interface Overview {
-  occurrence: (Summary & { date: string }) | null;
+  occurrence:
+    (Summary & Pick<AttendanceServiceRegister, 'date' | 'closedAt' | 'checkInStatus'>) | null;
   history: AttendanceOverviewData['history'];
   checkIns: {
     id: string;
@@ -30,6 +35,8 @@ interface Overview {
     name: string;
     recordedAt: string;
     recordedBy: string;
+    entryType?: 'REGULAR' | 'LATE';
+    lateReason?: string | null;
   }[];
 }
 
@@ -70,6 +77,9 @@ function register(result: Overview): AttendanceServiceRegister | null {
   if (!result.occurrence) return null;
   return {
     ...serviceDetails(result.occurrence),
+    checkInStatus: result.occurrence.checkInStatus ?? null,
+    closedAt: result.occurrence.closedAt ?? null,
+    closed: result.occurrence.checkInStatus === 'CLOSED' && !!result.occurrence.closedAt,
     checkedIn: result.checkIns.length,
     provisionalCount: result.checkIns.filter((row) => row.personId === null).length,
     checkIns: result.checkIns.map((row) => ({
@@ -81,6 +91,8 @@ function register(result: Overview): AttendanceServiceRegister | null {
       timeLabel: clock.format(new Date(row.recordedAt)),
       classification: row.personId ? 'Registered' : 'Provisional',
       recordedBy: row.recordedBy,
+      entryType: row.entryType,
+      lateReason: row.lateReason,
     })),
   };
 }
@@ -96,6 +108,36 @@ export class AttendanceService {
   private has(action: string) {
     return this.permissions().includes('attendance.check_ins.' + action);
   }
+  readonly canRecordLate = computed(() => this.has('record_late'));
+  readonly recorder = computed(() => {
+    const state = this.auth.state();
+    return state.status === AuthStateEnum.READY ? state.identity.id : undefined;
+  });
+
+  searchLate(id: string, query: string) {
+    return this.api.post<Candidate[]>(
+      endpoint + 'occurrences/' + encodeURIComponent(id) + '/late-check-ins/search',
+      { query },
+    );
+  }
+
+  recordLate(
+    id: string,
+    target:
+      | Pick<Candidate, 'kind' | 'id'>
+      | {
+          contact: { firstName: string | null; lastName: string | null; phoneNumber: string };
+        },
+    reason: string,
+  ) {
+    return firstValueFrom(
+      this.api.post<{ id: string }>(
+        endpoint + 'occurrences/' + encodeURIComponent(id) + '/late-check-ins',
+        { ...target, reason },
+      ),
+    );
+  }
+
   readonly canListSessions = computed(() => this.has('delegate') || this.has('record'));
 
   control(session: Session | undefined): 'open' | 'close' | null {
@@ -192,7 +234,10 @@ export class AttendanceService {
       params: () => {
         const id = serviceId();
         return id && this.has('read')
-          ? { id: encodeURIComponent(id), calendar: includeTimeframe && this.canReadCalendar() }
+          ? {
+              id: encodeURIComponent(id),
+              calendar: includeTimeframe && this.canReadCalendar(),
+            }
           : undefined;
       },
       loader: async ({ params: { id, calendar } }) => {

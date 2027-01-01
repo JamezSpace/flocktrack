@@ -29,6 +29,8 @@ describe('ServiceCheckIns', () => {
   const serviceParamMap = convertToParamMap({ serviceId: activeAttendanceService.id });
   const olderCheckIn: AttendanceCheckIn = {
     id: 'grace-okafor',
+    entryType: 'LATE',
+    lateReason: 'Confirmed from paper register',
     name: 'Grace Okafor',
     initials: 'GO',
     classification: 'Registered',
@@ -39,7 +41,10 @@ describe('ServiceCheckIns', () => {
   };
   const register: AttendanceServiceRegister = {
     ...activeAttendanceService,
-    checkIns: [...activeAttendanceService.checkIns, olderCheckIn],
+    checkIns: [
+      ...activeAttendanceService.checkIns.map((row) => ({ ...row, entryType: 'REGULAR' as const })),
+      olderCheckIn,
+    ],
   };
 
   const dataRows = () =>
@@ -241,6 +246,21 @@ describe('ServiceCheckIns', () => {
 
     expect(dataRows()).toHaveLength(1);
     expect(dataRows()[0].textContent).toContain('Aisha Ibrahim');
+  });
+
+  it('filters entry type independently of classification and resets pagination', async () => {
+    const type = 'button#check-in-entry-type';
+    await chooseOption(type, 'Late entries');
+    expect(dataRows()).toHaveLength(1);
+    expect(dataRows()[0].textContent).toContain('Grace Okafor');
+    expect(nativeElement.querySelector('nav[aria-label="Check-in pages"]')).toBeNull();
+    await chooseOption('button#check-in-classification', 'Provisional');
+    expect(dataRows()).toHaveLength(0);
+    await chooseOption(type, 'Regular entries');
+    expect(dataRows()).toHaveLength(1);
+    expect(dataRows()[0].textContent).toContain('Aisha Ibrahim');
+    await chooseOption(type, 'All entries');
+    expect(dataRows()).toHaveLength(1);
   });
 
   it('sorts records by check-in time', async () => {

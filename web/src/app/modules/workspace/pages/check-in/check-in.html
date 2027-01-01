@@ -237,33 +237,7 @@
       <p hlmSheetDescription>For someone who isn’t registered yet.</p>
     </hlm-sheet-header>
     <form [formGroup]="form" (ngSubmit)="quickCheckIn(quick)" class="mt-4 grid gap-4 text-sm">
-      <label class="grid gap-2"
-        >First name<input hlmInput formControlName="firstName" maxlength="100" autocomplete="off"
-      /></label>
-      <label class="grid gap-2"
-        >Last name<input hlmInput formControlName="lastName" maxlength="100" autocomplete="off"
-      /></label>
-      <p
-        [class.text-destructive]="form.touched && form.hasError('nameRequired')"
-        class="text-muted-foreground"
-      >
-        Enter at least one name.
-      </p>
-      <label class="grid gap-2"
-        >Phone number *
-        <input
-          hlmInput
-          type="tel"
-          formControlName="phoneNumber"
-          maxlength="32"
-          required
-          autocomplete="off"
-          placeholder="0801 234 5678"
-        />
-      </label>
-      @if (form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid) {
-        <p class="text-destructive">Enter a phone number.</p>
-      }
+      <app-provisional-fields [form]="form" />
       @if (formError()) {
         <p role="alert" class="text-destructive">{{ formError() }}</p>
       }

@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideCheck,
@@ -25,7 +25,8 @@ import {
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSheetImports, type HlmSheet } from '@spartan-ng/helm/sheet';
-import { HlmInputImports } from '@spartan-ng/helm/input';
+import { ProvisionalFields, provisionalForm, prefillContact } from './provisional-fields';
+import type { Candidate } from '../attendance/data/attendance-register';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import {
   catchError,
@@ -47,21 +48,13 @@ import {
   serviceDetails,
 } from '../attendance/services/attendance.service';
 
-interface Candidate {
-  id: string;
-  name: string;
-  kind: 'registered' | 'provisional';
-  phoneSuffix: string;
-  checkedIn: boolean;
-}
-
 @Component({
   selector: 'app-check-in',
   imports: [
     ReactiveFormsModule,
     CheckInControl,
     HlmSheetImports,
-    HlmInputImports,
+    ProvisionalFields,
     HlmSpinnerImports,
     HlmButtonImports,
     NgIcon,
@@ -128,26 +121,7 @@ export class CheckIn {
   private quickOccurrence = '';
   protected readonly matches = signal<Candidate[]>([]);
   protected readonly confirming = signal('');
-  protected readonly form = new FormGroup(
-    {
-      firstName: new FormControl('', { nonNullable: true, validators: Validators.maxLength(100) }),
-      lastName: new FormControl('', { nonNullable: true, validators: Validators.maxLength(100) }),
-      phoneNumber: new FormControl('', {
-        nonNullable: true,
-        validators: [
-          Validators.required,
-          Validators.pattern(/^\+?[\d ()-]*\d[\d ()-]*$/),
-          Validators.maxLength(32),
-        ],
-      }),
-    },
-    {
-      validators: (group) =>
-        group.value.firstName?.trim() || group.value.lastName?.trim()
-          ? null
-          : { nameRequired: true },
-    },
-  );
+  protected readonly form = provisionalForm();
 
   constructor() {
     const document = inject(DOCUMENT);
@@ -228,14 +202,7 @@ export class CheckIn {
     const id = this.currentId();
     if (!id || this.busy()) return;
     this.quickOccurrence = id;
-    const term = this.query();
-    const phone = /^[+\d ()-]+$/.test(term);
-    const names = phone || /\d/.test(term) ? [] : term.split(/\s+/);
-    this.form.reset({
-      firstName: names.shift() ?? '',
-      lastName: names.join(' '),
-      phoneNumber: phone ? term : '',
-    });
+    prefillContact(this.form, this.query());
     this.formError.set('');
     sheet.open();
   }

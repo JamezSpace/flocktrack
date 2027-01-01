@@ -1,0 +1,125 @@
+<hlm-sheet #sheet="hlmSheet" side="right" (closed)="context.set(null)">
+  <button hlmBtn type="button" [disabled]="saving()" (click)="open(sheet)">
+    <ng-icon name="lucidePlus" aria-hidden="true" /> Add late check-in
+  </button>
+  <hlm-sheet-content
+    *hlmSheetPortal
+    class="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+    [showCloseButton]="!saving()"
+  >
+    <hlm-sheet-header>
+      <h2 hlmSheetTitle class="font-display text-2xl font-semibold tracking-tight">
+        Add late check-in
+      </h2>
+      <p hlmSheetDescription>
+        <span class="block text-foreground">{{ service().name }} · {{ service().dateLabel }}</span
+        >Check-in closed
+      </p>
+    </hlm-sheet-header>
+    <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 text-sm">
+      @if (!valid()) {
+        <p role="alert">The service or your permissions changed. Refresh the register.</p>
+      } @else {
+        <fieldset [disabled]="saving()" class="grid gap-2">
+          <legend class="mb-2 font-medium">Person</legend>
+          @if (selected(); as person) {
+            <p class="rounded-md border p-2 wrap-anywhere">{{ person.name }}</p>
+            <div class="flex items-center gap-3 text-muted-foreground">
+              {{ person.kind === 'registered' ? 'Registered person' : 'Provisional attendee' }} ·
+              •••• {{ person.phoneSuffix }}
+              <button hlmBtn variant="link" (click)="change()">Change</button>
+            </div>
+          } @else if (provisional()) {
+            <div class="flex items-center justify-between">
+              Provisional attendee <button hlmBtn variant="link" (click)="change()">Change</button>
+            </div>
+            <app-provisional-fields [form]="form" />
+          } @else {
+            <div class="relative">
+              <ng-icon
+                name="lucideSearch"
+                class="absolute top-2.5 left-3 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                hlmInput
+                #search
+                type="search"
+                class="w-full pl-9"
+                autocomplete="off"
+                aria-label="Search by name, phone number or ID"
+                placeholder="Search by name, phone or ID"
+                [value]="query()"
+                (input)="query.set(search.value)"
+              />
+            </div>
+            @if (matches.isLoading()) {
+              <p role="status" class="flex items-center gap-2"><hlm-spinner /> Searching…</p>
+            } @else if (matches.error()) {
+              <p role="alert">{{ failure(matches.error(), true) }}</p>
+              <button hlmBtn variant="outline" (click)="matches.reload()">Retry search</button>
+            } @else if (matches.hasValue()) {
+              @for (person of matches.value(); track person.kind + person.id) {
+                <button
+                  type="button"
+                  class="rounded-md border p-2 text-left wrap-anywhere hover:bg-muted disabled:opacity-60"
+                  [disabled]="person.checkedIn"
+                  (click)="selected.set(person)"
+                >
+                  <strong>{{ person.name }}</strong>
+                  <span class="block text-xs text-muted-foreground"
+                    >{{ person.kind === 'registered' ? 'Registered' : 'Provisional' }} · ••••
+                    {{ person.phoneSuffix }}
+                    @if (person.checkedIn) {
+                      · Already checked in
+                    }
+                  </span>
+                </button>
+              } @empty {
+                <p role="status">No matching person found.</p>
+              }
+              <button hlmBtn variant="outline" (click)="addContact()">
+                Add provisional attendee
+              </button>
+            }
+          }
+        </fieldset>
+        @if (selected() || provisional()) {
+          <label class="grid gap-2">
+            <span class="font-medium"
+              >Reason for late entry <span class="text-destructive">*</span></span
+            >
+            <textarea
+              hlmTextarea
+              #field
+              required
+              maxlength="1000"
+              rows="4"
+              placeholder="Why was attendance recorded after check-in closed?"
+              [disabled]="saving()"
+              [value]="reason()"
+              (input)="reason.set(field.value)"
+            ></textarea>
+            <span class="text-muted-foreground">The actual recording time will be saved.</span>
+          </label>
+        }
+        @if (error()) {
+          <p role="alert" class="text-destructive">{{ error() }}</p>
+        }
+      }
+    </div>
+    <hlm-sheet-footer class="flex-row flex-wrap justify-end border-t">
+      <button hlmBtn variant="outline" [disabled]="saving()" (click)="sheet.close()">Cancel</button>
+      <button
+        hlmBtn
+        [disabled]="!valid() || saving() || (!selected() && !provisional()) || !reason().trim()"
+        (click)="submit(sheet)"
+      >
+        @if (saving()) {
+          <hlm-spinner />
+        }
+        Record attendance
+      </button>
+    </hlm-sheet-footer>
+  </hlm-sheet-content>
+</hlm-sheet>

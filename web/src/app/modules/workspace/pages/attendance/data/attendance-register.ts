@@ -1,6 +1,8 @@
 export type AttendanceClassification = 'Registered' | 'Provisional';
 
 export interface AttendanceCheckIn {
+  readonly entryType?: 'REGULAR' | 'LATE';
+  readonly lateReason?: string | null;
   readonly id: string;
   readonly memberId?: string;
   readonly name: string;
@@ -13,6 +15,9 @@ export interface AttendanceCheckIn {
 }
 
 export interface AttendanceServiceRegister {
+  readonly closed?: boolean;
+  readonly closedAt?: string | null;
+  readonly checkInStatus?: 'NOT_OPEN' | 'OPEN' | 'CLOSED' | null;
   readonly id: string;
   readonly name: string;
   readonly date: string;
@@ -34,4 +39,12 @@ export interface RecordedCheckIn {
   attendeeName: string;
   recordedAt: string;
   status: 'CHECKED_IN' | 'PENDING' | 'REVERSED' | 'REJECTED' | 'DUPLICATE';
+}
+
+export interface Candidate {
+  id: string;
+  name: string;
+  kind: 'registered' | 'provisional';
+  phoneSuffix: string;
+  checkedIn: boolean;
 }

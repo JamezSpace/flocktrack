@@ -1,7 +1,9 @@
 import { toast } from '@spartan-ng/brain/sonner';
 import { ReversalService, reversalError, type Reversal } from '../../reversals/reversal.service';
+import { LateCheckIn } from '../../late-check-in/late-check-in';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { ReversalDialog } from '../../reversals/reversal-dialog';
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,6 +44,8 @@ import {
   imports: [
     HlmAvatarImports,
     ReversalDialog,
+    LateCheckIn,
+    HlmBadgeImports,
     HlmBreadcrumbImports,
     HlmButtonImports,
     HlmCardImports,
@@ -50,6 +54,7 @@ import {
     HlmTableImports,
     HlmPaginationImports,
     NgIcon,
+    DatePipe,
     NgTemplateOutlet,
     RouterLink,
   ],
@@ -78,6 +83,18 @@ export class ServiceCheckIns {
   readonly hlmH2 = hlmH2;
   readonly PAGE_SIZE = 5;
 
+  protected readonly canRecordLate = computed(
+    () => this.service()?.closed && this.attendanceService.canRecordLate(),
+  );
+
+  protected recordedLate() {
+    this.searchQuery.set('');
+    this.classification.set('all');
+    this.entryType.set('all');
+    this.sortOrder.set('newest');
+    this.refreshRegister();
+  }
+
   protected readonly register = this.attendanceService.createRegisterResource(this.serviceId);
   protected readonly service = computed(() =>
     this.register.hasValue() ? this.register.value() : null,
@@ -88,6 +105,14 @@ export class ServiceCheckIns {
     { value: 'Registered', label: 'Registered' },
     { value: 'Provisional', label: 'Provisional' },
   ];
+  protected readonly entryTypeOptions = [
+    { value: 'all', label: 'All entries' },
+    { value: 'REGULAR', label: 'Regular entries' },
+    { value: 'LATE', label: 'Late entries' },
+  ];
+  protected readonly entryTypeLabel = (value: string) =>
+    this.entryTypeOptions.find((option) => option.value === value)?.label ?? '';
+  protected readonly entryType = signal('all');
   protected readonly sortOrderOptions = [
     { value: 'newest', label: 'Newest first' },
     { value: 'oldest', label: 'Oldest first' },
@@ -105,7 +130,10 @@ export class ServiceCheckIns {
     computation: (): string | null => null,
   });
   protected readonly hasFilters = computed(
-    () => Boolean(this.searchQuery().trim()) || this.classification() !== 'all',
+    () =>
+      Boolean(this.searchQuery().trim()) ||
+      this.classification() !== 'all' ||
+      this.entryType() !== 'all',
   );
 
   protected readonly reversals = inject(ReversalService);
@@ -143,19 +171,24 @@ export class ServiceCheckIns {
         recordedBy: row.recordedByName,
         dateLabel: dateFormat.format(new Date(row.recordedAt)),
         timeLabel: clock.format(new Date(row.recordedAt)),
-        classification: null,
+        classification: row.entry ? (row.entry.personId ? 'Registered' : 'Provisional') : null,
+        entryType: row.entry?.entryType,
+        lateReason: row.entry?.lateReason,
+        reversed: true,
       })),
     ];
   });
   protected readonly records = computed(() => {
     const query = this.searchQuery().trim().toLowerCase().replace(/\s+/g, ' ');
     const classification = this.classification();
+    const entryType = this.entryType();
     const direction = this.sortOrder() === 'oldest' ? 1 : -1;
 
     return this.registerRows()
       .filter(
         (record) =>
           record.name.toLowerCase().includes(query) &&
+          (entryType === 'all' || record.entryType === entryType) &&
           (classification === 'all' || record.classification === classification),
       )
       .sort(
@@ -188,5 +221,6 @@ export class ServiceCheckIns {
   protected clearFilters(): void {
     this.searchQuery.set('');
     this.classification.set('all');
+    this.entryType.set('all');
   }
 }

@@ -1,3 +1,4 @@
+import type { AttendanceCheckIn } from '../data/attendance-register';
 import { computed, inject, Service } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -13,6 +14,7 @@ const labels = {
 };
 type Action = 'request' | 'approve' | 'reject' | 'reverse';
 interface Reversal {
+  entry?: Pick<AttendanceCheckIn, 'entryType' | 'lateReason'> & { personId: string | null };
   id: string;
   checkInId: string;
   occurrenceId: string;

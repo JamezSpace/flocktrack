@@ -11,14 +11,18 @@
     </ol>
   </nav>
 
-  <header class="my-4 flex items-center gap-3">
+  <header class="my-4 flex flex-wrap items-center gap-3">
     <a hlmBtn variant="outline" size="icon" routerLink="/workspace/attendance" aria-label="Back to attendance"
       class="size-8 bg-card sm:hidden">
       <ng-icon name="lucideArrowLeft" aria-hidden="true" />
     </a>
     <h1 [class]="hlmH2 + ' font-display tracking-tight'">Service check-ins</h1>
+    @if (service(); as current) {
+      @if (canRecordLate()) {
+        <app-late-check-in class="sm:ml-auto" [service]="current" (recorded)="recordedLate()" (stale)="refreshRegister()" />
+      }
+    }
   </header>
-
   @if(audit.isLoading()){<p role="status">Loading reversal history…</p>}
   @else if(audit.error()){<p role="alert">Reversal history unavailable. {{errorMessage(audit.error())}}
     <button hlmBtn variant="link" (click)="refreshRegister()">Retry</button></p>}
@@ -44,6 +48,7 @@
     </time>
     <span aria-hidden="true">·</span>
     <span>{{ service.timeframe || (service.timeLabel ? 'Starts ' + service.timeLabel : 'Scheduled time unavailable') }}</span>
+    @if (canRecordLate()) { <span hlmBadge variant="secondary">Check-in closed</span> }
   </p>
 
   <hlm-card class="mt-5 rounded-lg border py-3 ring-0">
@@ -63,8 +68,8 @@
     </dl>
   </hlm-card>
 
-  <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:gap-3" role="group" aria-label="Check-in filters">
-    <hlm-input-group class="h-8 rounded-lg bg-card sm:flex-1 dark:bg-muted/65">
+  <div class="mt-5 flex flex-wrap gap-2 sm:gap-3" role="group" aria-label="Check-in filters">
+    <hlm-input-group class="h-8 min-w-0 flex-[1_1_15rem] rounded-lg bg-card dark:bg-muted/65">
       <hlm-input-group-addon class="ps-3">
         <ng-icon name="lucideSearch" aria-hidden="true" />
       </hlm-input-group-addon>
@@ -73,7 +78,7 @@
         [value]="searchQuery()" (input)="searchQuery.set(memberSearch.value)" />
     </hlm-input-group>
 
-    <div class="flex items-center gap-2 sm:gap-3">
+    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
       <hlm-select class="min-w-0" [value]="classification()" (valueChange)="classification.set($event ?? 'all')"
         [itemToString]="classificationLabel">
         <label for="check-in-classification" class="sr-only">Classification</label>
@@ -83,6 +88,21 @@
         <hlm-select-content *hlmSelectPortal>
           <hlm-select-group>
             @for (option of classificationOptions; track option.value) {
+            <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
+            }
+          </hlm-select-group>
+        </hlm-select-content>
+      </hlm-select>
+
+      <hlm-select class="min-w-0" [value]="entryType()" (valueChange)="entryType.set($event ?? 'all')"
+        [itemToString]="entryTypeLabel">
+        <label for="check-in-entry-type" class="sr-only">Entry type</label>
+        <hlm-select-trigger buttonId="check-in-entry-type" class="w-full bg-card dark:bg-muted/65">
+          <hlm-select-value placeholder="All entries" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-group>
+            @for (option of entryTypeOptions; track option.value) {
             <hlm-select-item [value]="option.value">{{ option.label }}</hlm-select-item>
             }
           </hlm-select-group>
@@ -136,9 +156,10 @@
                 </div>
               </td>
               <td hlmTd class="tabular-nums">
-                <time [attr.datetime]="record.recordedAt">{{
-                  record.timeLabel
-                  }}</time>
+                <time [attr.datetime]="record.recordedAt">
+                  @if (record.entryType === 'LATE') { {{ record.dateLabel }} · }
+                  {{ record.timeLabel }}
+                </time>
               </td>
               <td hlmTd class="whitespace-normal">{{ record.recordedBy }}</td>
               <td hlmTd>
@@ -176,8 +197,10 @@
             <div class="min-w-0 flex-1">
               <p class="text-base leading-tight font-semibold">{{ record.name }}</p>
               <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                <time class="tabular-nums" [attr.datetime]="record.recordedAt">{{ record.timeLabel
-                  }}</time>
+                <time class="tabular-nums" [attr.datetime]="record.recordedAt">
+                  @if (record.entryType === 'LATE') { {{ record.dateLabel }} · }
+                  {{ record.timeLabel }}
+                </time>
                 <ng-container [ngTemplateOutlet]="recordType"
                   [ngTemplateOutletContext]="{ $implicit: record }" />
                 <span>Recorded by {{ record.recordedBy }}</span>
@@ -270,21 +293,24 @@
       <span class="classification-badge inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium"
         [attr.data-classification]="record.classification">{{ record.classification }}</span>
     }
+    @if(record.entryType === 'LATE'){
+      <span hlmBadge class="bg-(--warning-soft) text-(--warning)">Late entry</span>
+    }
     @if(latest().get(record.id); as item){
-      <span class="block text-xs font-semibold" [class.text-destructive]="!record.classification">
-        {{record.classification ? 'Reversal ' + reversals.labels[item.status].toLowerCase() : 'Reversed · ' + reversals.labels[item.status]}}
+      <span class="block text-xs font-semibold" [class.text-destructive]="record.reversed">
+        {{!record.reversed ? 'Reversal ' + reversals.labels[item.status].toLowerCase() : 'Reversed · ' + reversals.labels[item.status]}}
       </span>
     }
   </ng-template>
 
   <ng-template #details let-record>
     <dl class="grid grid-cols-2 gap-3 bg-muted/35 px-4 py-3 text-sm sm:grid-cols-3 sm:px-5">
-      <div>
-        <dt class="text-muted-foreground">Service</dt>
-        <dd class="mt-0.5 font-medium">{{ service.name }}</dd>
+      <div class="col-span-full border-b pb-2 whitespace-normal wrap-anywhere">
+        <dt class="font-semibold">{{ record.name }}</dt>
+        <dd class="text-muted-foreground">{{ service.name }} · {{ service.dateLabel }}</dd>
       </div>
       <div>
-        <dt class="text-muted-foreground">Check-in date and time</dt>
+        <dt class="text-muted-foreground">Recorded at</dt>
         <dd class="mt-0.5 font-medium">
           <time [attr.datetime]="record.recordedAt">
             {{ record.dateLabel }} · {{ record.timeLabel }}
@@ -295,15 +321,31 @@
         <dt class="text-muted-foreground">Recorded by</dt>
         <dd class="mt-0.5 font-medium wrap-anywhere">{{ record.recordedBy }}</dd>
       </div>
+      @if(record.entryType === 'LATE'){
+        <div class="col-span-full border-t pt-2">
+          <dt class="text-muted-foreground">Reason for late entry</dt>
+          <dd class="mt-0.5 whitespace-pre-wrap wrap-anywhere">{{record.lateReason}}</dd>
+        </div>
+      }
     </dl>
     @let auditRow = latest().get(record.id);
     @if(auditRow){
-      <div class="grid gap-1 px-4 py-2 whitespace-normal wrap-anywhere text-sm">
-        <p>{{auditRow.initiatedByName}} · {{auditRow.reason}}</p>
-        @if(auditRow.reviewedByName){<p>{{auditRow.reviewedByName}} · {{auditRow.reviewReason}}</p>}
+      <div class="grid gap-1 border-t px-4 py-3 whitespace-normal wrap-anywhere text-sm sm:px-5">
+        <strong>{{ auditRow.status === 'DIRECT' ? 'Direct reversal' : 'Reversal request · ' + reversals.labels[auditRow.status] }}</strong>
+        <p class="text-muted-foreground">
+          {{ auditRow.status === 'DIRECT' ? 'Reversed' : 'Requested' }} by {{ auditRow.initiatedByName }}
+          · {{ auditRow.initiatedAt | date: 'MMM d, y · h:mm a' : '+0100' }}
+        </p>
+        <p class="whitespace-pre-wrap">{{ auditRow.reason }}</p>
+        @if (auditRow.reviewedAt) {
+          <p class="mt-2 text-muted-foreground">
+            Reviewed by {{ auditRow.reviewedByName }} · {{ auditRow.reviewedAt | date: 'MMM d, y · h:mm a' : '+0100' }}
+          </p>
+          <p class="whitespace-pre-wrap">{{ auditRow.reviewReason }}</p>
+        }
       </div>
     }
-    @if(record.classification && audit.hasValue() && !audit.isLoading()){
+    @if(!record.reversed && audit.hasValue() && !audit.isLoading()){
       @if(auditRow?.status === 'PENDING'){
         @if(auditRow && auditRow.isEffective && reversals.canDecide(auditRow)){
           <button hlmBtn variant="destructive" size="sm" class="mx-4 mb-3"
