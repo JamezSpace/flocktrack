@@ -22,6 +22,17 @@ interface RegistrationTask extends QuickContact {
     personName: string | null;
 }
 
+interface RecordedCheckIn {
+    checkInId: string;
+    occurrenceId: string;
+    serviceName: string;
+    serviceDate: string;
+    open: boolean;
+    attendeeName: string;
+    recordedAt: Date;
+    status: "CHECKED_IN" | "PENDING" | "REVERSED" | "REJECTED" | "DUPLICATE";
+}
+
 interface RegisterRow {
     id: string;
     name: string;
@@ -34,4 +45,4 @@ class AttendanceConflict extends Error {}
 class InvalidCheckIn extends Error {}
 
 export { AttendanceConflict, InvalidCheckIn };
-export type { Candidate, QuickContact, RegistrationTask, RegisterRow };
+export type { Candidate, QuickContact, RegistrationTask, RegisterRow, RecordedCheckIn };

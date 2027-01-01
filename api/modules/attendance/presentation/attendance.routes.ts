@@ -1,3 +1,6 @@
+import type ReversalService from "../application/reversal.service.ts";
+import reversalRoutes from "./reversal.routes.ts";
+import { InvalidReversal, ReversalConflict, ReversalNotFound } from "../domain/reversal.domain.model.ts";
 import type ServiceConfigurationService from "../application/service-configuration.service.ts";
 import configurationRoutes from "./service-configuration.routes.ts";
 import { ConfigurationConflict, ConfigurationNotFound, InvalidConfiguration } from "../domain/service.errors.ts";
@@ -23,9 +26,10 @@ const resolution = Type.Object({ provisionalId: uuid, personId: uuid });
 interface AttendanceOptions {
     service: AttendanceService;
     configuration: ServiceConfigurationService;
+    reversals: ReversalService;
 }
 
-const attendanceRoutes: FastifyPluginAsync<AttendanceOptions> = async (app, { service, configuration }) => {
+const attendanceRoutes: FastifyPluginAsync<AttendanceOptions> = async (app, { service, configuration, reversals }) => {
     app.addHook("onRequest", app.authenticate);
     app.addHook("onRequest", async (request, reply) => {
         reply.header("Cache-Control", "no-store");
@@ -33,6 +37,12 @@ const attendanceRoutes: FastifyPluginAsync<AttendanceOptions> = async (app, { se
     });
 
     app.setErrorHandler((error, request, reply) => {
+        if (error instanceof ReversalNotFound)
+            return reply.code(404).send({ code: "REVERSAL_TARGET_NOT_FOUND" });
+        if (error instanceof ReversalConflict)
+            return reply.code(409).send({ code: "REVERSAL_CONFLICT", message: "Check-in or request is no longer eligible for this action." });
+        if (error instanceof InvalidReversal)
+            return reply.code(400).send({ code: "INVALID_REVERSAL", message: error.message });
         if (error instanceof ConfigurationNotFound)
             return reply.code(404).send({ code: "CONFIGURATION_NOT_FOUND" });
         if (error instanceof InvalidConfiguration)
@@ -48,12 +58,14 @@ const attendanceRoutes: FastifyPluginAsync<AttendanceOptions> = async (app, { se
         return mapIdentityError(error, request, reply);
     });
 
+    app.register(reversalRoutes, { service: reversals });
     app.register(configurationRoutes, { service: configuration });
 
     const context = Type.Object({ occurrenceId: Type.Optional(uuid) });
     const occurrence = Type.Object({ id: uuid });
     const delegation = Type.Object({ id: uuid, operatorId: uuid });
     app.get("/sessions", request => service.sessions(request.principal!.uid));
+    app.get("/my-check-ins", request => service.myCheckIns(request.principal!.uid));
     app.get("/current", request => service.current(request.principal!.uid));
     for (const action of ["open", "close"] as const) {
         app.post<{ Params: Static<typeof occurrence> }>(`/occurrences/:id/${action}`,

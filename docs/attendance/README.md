@@ -93,10 +93,120 @@ Both are limited to future unopened occurrences without attendance. GET /occurre
 serviceTypeId and inclusive local date filters from and until. It includes superseded and cancelled
 records for review. Use /sessions for the operational list.
 
+## Check-in reversals
+
+Migration 017 adds requests and decisions in `attendance.check_in_reversals`.
+The original `attendance.check_ins` row remains the only attendance record.
+
+| Permission | Default grant | Scope |
+| --- | --- | --- |
+| `attendance.reversals.request_own` | Check-in operator | Only visits recorded by the requester |
+| `attendance.reversals.direct` | Attendance manager | Reverse an effective check-in without a second manager |
+| `attendance.reversals.read` | Leadership | Inspect all pending requests, decisions and direct reversals |
+| `attendance.reversals.review` | Attendance manager | Approve or reject another user's pending request |
+
+Only active users qualify. Delegating check-in control grants no reversal permissions.
+The API derives actor IDs from the authenticated identity. Both paths work during
+and after check-in. The database supplies timestamps and requires nonblank reasons.
+
+- **Operator request** — Only the original recorder with request permission can create
+  a PENDING row. The request stores `initiated_by`, `initiated_at` and `reason`. A reviewer
+  records APPROVED or REJECTED with `reviewed_by` and `review_reason`. The database sets
+  `reviewed_at`. Neither decision is allowed on one's own request, even with multiple roles.
+- **Manager reversal** — Call `attendance.reverse_check_in(visit, manager, explanation)`.
+  With no pending request this creates a final DIRECT row with the manager's identity,
+  timestamp and reason. Review fields stay null. With a pending request the same operation
+  approves it in place, retaining the operator's original details and recording the manager's
+  review separately. The review permission and self-review prohibition still apply.
+  Rejecting a pending request always targets that specific request ID.
+
+Only one non-rejected row can exist per visit. Completed decisions are immutable.
+A rejection allows a fresh request or direct reversal. Pending and rejected requests leave
+attendance unchanged. DIRECT and APPROVED set the original visit's reversal reference
+in the same transaction.
+The generated `check_ins.is_effective` flag is true only for nonduplicate, unreversed rows.
+Search, registration tasks, registers, history totals and both occurrence uniqueness indexes
+use that rule. Approval frees the slot for a new recording only while normal check-in is open.
+A reversed provisional visit drops out of follow-up. Other effective visits still count and
+determine first seen. The contact stays available for future searches.
+
+Reconciliation skips reversed visits and targets only effective registered visits when matching
+duplicates. A request stays on the exact check-in UUID if the visit becomes registered.
+If reconciliation makes it a duplicate, a reviewer can reject the pending request but cannot
+approve it or redirect it to the canonical visit. Reversing a canonical visit never promotes
+an audit duplicate. Configuration changes still check for any recorded history.
+
+### Leadership oversight
+
+Migration 018 grants leadership read access without granting any write permissions.
+Attendance → Reversals shares the pending queue and history with managers. Details
+show the original recorder, attendee, service, timestamps and reasons. For DIRECT
+the initiating officer made the decision. APPROVED and REJECTED retain both the
+requester and reviewing officer. Only separate operational permissions enable actions.
+
+The register combines effective visits from the overview with DIRECT and APPROVED
+records from the occurrence's reversal history, keyed by original check-in UUID.
+Reversed rows remain visible to authorized readers without increasing totals.
+If history fails to load, the register flags the incomplete audit and offers a retry.
+
+### My check-ins
+
+`GET /api/attendance/my-check-ins` requires `attendance.check_ins.record`. The server
+uses the authenticated identity as the recorder. No caller-supplied operator ID is used.
+Returns an array grouped by occurrence in open-first, newest-service order, with visits
+in recording order. Each row includes `checkInId`, `occurrenceId`, `serviceName`,
+`serviceDate` (Lagos calendar date), `open`, `attendeeName`, `recordedAt` and `status`.
+CHECKED_IN and REJECTED visits can be submitted for reversal with request permission.
+PENDING visits still count. REVERSED and DUPLICATE rows are retained for history only.
+The operator's own request history and reasons remain available via the reversals API.
+
+### Reversal API
+
+Use the authenticated Attendance prefix `/api/attendance`. Every POST accepts exactly
+`{"reason":"Selected the wrong attendee"}`. Supply a nonblank string of up to 1,000 characters.
+Use the check-in UUID returned by recording or by the register, never the attendee UUID.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| POST | `/check-ins/:id/reversal-requests` | 201 creates a PENDING request for the recorder |
+| POST | `/check-ins/:id/reverse` | 200 returns a DIRECT reversal or the existing request now APPROVED |
+| POST | `/reversals/:id/approve` | 200 approves the specified pending request |
+| POST | `/reversals/:id/reject` | 200 rejects the specified pending request |
+| GET | `/reversals` | 200 returns accessible history, newest initiation first |
+| GET | `/reversals/:id` | 200 returns one accessible reversal by its reversal UUID |
+
+Reviewers and holders of `attendance.reversals.read` can read the full queue and details.
+Operators with only request permission can read only rows
+they initiated. Register access alone grants no access to reversal reasons. The history
+endpoint accepts optional `status` (PENDING, APPROVED, REJECTED or DIRECT), `occurrenceId`
+and `checkInId` filters in combination. Use `GET /reversals?status=PENDING` for the queue.
+
+All writes and single-record reads return one object. Lists contain the same objects.
+The immutable initiation fields are `id`, `checkInId`, `initiatedBy`, `initiatedAt` and `reason`.
+The `status` identifies the outcome. `reviewedBy`, `reviewedAt` and `reviewReason` are null
+for DIRECT and PENDING. Actor fields contain application user UUIDs and timestamps use ISO 8601.
+The response also includes `recordedBy`, `recordedByName`, `recordedAt`, `occurrenceId`, `serviceName`,
+`attendeeName`, `initiatedByName`, `reviewedByName`, `duplicateOf` and `isEffective`.
+Names and visit state are current. A rejected request can show `isEffective: false` after
+a subsequent reversal or reconciliation, without any change to the earlier decision.
+
+Invalid input returns 400, missing authentication 401 and insufficient authority 403.
+Missing targets and requests outside the reader's scope return 404 REVERSAL_TARGET_NOT_FOUND.
+Duplicate requests, repeated decisions and attempts to reverse ineffective visits return
+409 REVERSAL_CONFLICT. Reload the register and request state before retrying.
+
+Writers lock the original check-in before reading pending state or deciding a request.
+The transaction includes the decision, reversal reference and resulting register changes.
+The same attendee can check in again through normal recording while the occurrence remains
+open. Reuse the existing provisional contact ID instead of creating a duplicate contact.
+Any future membership eligibility calculation must count only effective visits linked to
+a verified person. People has no eligibility calculation or approval threshold in this phase.
+
 ## Deployment and verification
 
 Run `pnpm test:attendance` from api for the isolated migration and Fastify integration suite.
-Deploy migrations 013–016 together using `pnpm migrate` with the previous API stopped.
+Deploy pending migrations through 018 using `pnpm migrate` with the previous API stopped.
+Allow a write pause for the stored generated column and replacement indexes. Deploy the
+updated attendance repository with 017 so older queries cannot count reversed visits.
 Existing history is never automatically opened. After migration configure a schedule or create
-a one-off gathering, then have a manager or delegate manually open it. The old web client
-still hardcodes the Sunday name and time. Use the API's occurrence metadata for other services.
+a one-off gathering, then have a manager or delegate manually open it.

@@ -87,6 +87,11 @@ class AttendanceService {
         return this.withTransaction(async records => records.record((await records.current(occurrenceId)).id, kind, id, operator));
     }
 
+    async myCheckIns(uid: string) {
+        const operator = await this.access.require(uid, PermissionCode.RECORD_CHECK_INS);
+        return this.withTransaction(records => records.recordedBy(operator));
+    }
+
     async overview(uid: string, occurrenceId?: string) {
         await this.access.require(uid, PermissionCode.READ_CHECK_INS);
         return this.withTransaction(records => records.overview(occurrenceId));

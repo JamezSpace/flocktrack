@@ -3,6 +3,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import Fastify from "fastify";
+import { ReversalPolicy } from "../modules/attendance/domain/reversal.policy.ts";
+import { ReversalStatus } from "../modules/attendance/domain/reversal.domain.model.ts";
+import { PermissionCode } from "../modules/identity/domain/enum/permission.enum.ts";
+import ReversalRepository from "../modules/attendance/infrastructure/reversal.repository.ts";
+import AttendanceRepository from "../modules/attendance/infrastructure/attendance.repository.ts";
 import attendance from "../modules/attendance/index.ts";
 import ServiceConfigurationRepository from "../modules/attendance/infrastructure/service-configuration.repository.ts";
 
@@ -221,4 +226,358 @@ test("weekday changes retire obsolete slots and discontinued types stop extendin
     await repo.generate(84);
     assert.deepEqual(await list(), extended);
     await call("POST", "schedules", admin, 409, { serviceTypeId: type.id, ...slot });
+});
+
+test("reversal authority depends on ownership, active permissions and decision", () => {
+    const own = { id: "op", status: "active", permissions: [PermissionCode.REQUEST_OWN_REVERSALS,
+        PermissionCode.OPEN_CHECK_INS, PermissionCode.CLOSE_CHECK_INS] };
+    const reviewer = { id: "manager", status: "active", permissions: [
+        PermissionCode.REVERSE_CHECK_INS, PermissionCode.REVIEW_REVERSALS
+    ] };
+    const request = { initiatedBy: reviewer.id, status: ReversalStatus.PENDING };
+    assert.ok(ReversalPolicy.canRequest(own, own.id));
+    assert.ok(!ReversalPolicy.canRequest(own, reviewer.id));
+    assert.ok(!ReversalPolicy.canRequest(reviewer, own.id));
+    assert.ok(ReversalPolicy.canReverse(reviewer, null));
+    assert.ok(!ReversalPolicy.canReverse(own, null));
+    assert.ok(!ReversalPolicy.canRequest({ ...own, status: "suspended" }, own.id));
+    assert.ok(!ReversalPolicy.canDecide(own, request));
+    assert.ok(!ReversalPolicy.canDecide(reviewer, request));
+    const other = { ...reviewer, id: "other" };
+    assert.ok(!ReversalPolicy.canReverse(reviewer, request));
+    assert.ok(ReversalPolicy.canReverse(other, request));
+    assert.ok(ReversalPolicy.canDecide(other, request));
+    assert.ok(!ReversalPolicy.canDecide(other, { ...request, status: "REJECTED" }));
+});
+
+async function actor(uid) {
+    const [user] = await rows("SELECT id FROM identity.users WHERE firebase_uid=$1", [uid]);
+    return user.id;
+}
+
+async function requestReversal(id, requester, reason = "Wrong attendee") {
+    const [request] = await rows(`INSERT INTO attendance.check_in_reversals(check_in_id, initiated_by, reason)
+        VALUES ($1,$2,$3) RETURNING *`, [id, requester, reason]);
+    return request.id;
+}
+
+async function reverse(id, managerId, reason = "Verified incorrect check-in") {
+    const [result] = await rows("SELECT * FROM attendance.reverse_check_in($1,$2,$3)", [id, managerId, reason]);
+    return result;
+}
+
+async function decide(id, reviewer, decision = "APPROVED", reason = "Verified with operator") {
+    const [result] = await rows(`UPDATE attendance.check_in_reversals SET status=$3, reviewed_by=$2, review_reason=$4
+        WHERE id=$1 RETURNING *`, [id, reviewer, decision, reason]);
+    return result;
+}
+
+async function reversalEvent() {
+    const [event] = await rows(`INSERT INTO attendance.service_occurrences
+        (service_type_id,name,original_date,origin,scheduled_start_at,scheduled_end_at)
+        SELECT id,'Reversal test',current_date+1,'ONE_OFF',current_date+1,current_date+2
+        FROM attendance.service_types WHERE code='sunday-service' RETURNING id`);
+    return event.id;
+}
+
+const repository = new AttendanceRepository(client(db));
+
+test("requests and decisions preserve the original register until independent approval", async () => {
+    const op = await actor(operator);
+    const lead = await actor(manager);
+    const event = await reversalEvent();
+    const path = "occurrences/" + event;
+    await call("PUT", path + "/delegations/" + op, manager, 204);
+    await call("POST", path + "/open", operator, 204);
+    const id = await repository.record(event, "registered", person.id, op);
+    const total = async () => (await repository.overview(event)).history.find(row => row.id === event).checkedIn;
+    await assert.rejects(requestReversal(id, op, " \n\t"), { code: "23514" });
+    await assert.rejects(requestReversal(id, await actor("LEADERSHIP")), { code: "42501" });
+    await assert.rejects(rows(`INSERT INTO attendance.check_in_reversals(check_in_id,initiated_by,reason,status)
+        VALUES ($1,$2,'test','APPROVED')`, [id, lead]), /start pending/);
+    const pending = await requestReversal(id, op);
+    await assert.rejects(requestReversal(id, op), { code: "23505" });
+    await assert.rejects(requestReversal(id, lead), { code: "42501" });
+    await assert.rejects(reverse(id, op), { code: "42501" });
+    await assert.rejects(decide(pending, lead, "REJECTED", " "), { code: "23514" });
+    await assert.rejects(decide(pending, op), { code: "42501" });
+    await assert.rejects(rows("UPDATE attendance.check_ins SET reversal_id=$1 WHERE id=$2", [pending,id]), /approved reversal/);
+    assert.equal(await total(), 1);
+    await assert.rejects(repository.record(event, "registered", person.id, op), /Already checked/);
+    await decide(pending, lead, "REJECTED");
+    assert.equal(await total(), 1);
+    await assert.rejects(decide(pending, lead), /pending reversal/);
+    await assert.rejects(rows("DELETE FROM attendance.check_in_reversals WHERE id=$1", [pending]), /cannot be deleted/);
+
+    const retry = await requestReversal(id, op);
+    const approved = await reverse(id, lead);
+    assert.equal(approved.id, retry);
+    assert.equal(approved.status, "APPROVED");
+    assert.equal(approved.reason, "Wrong attendee");
+    assert.equal(approved.review_reason, "Verified incorrect check-in");
+    assert.equal(approved.initiated_by, op);
+    assert.equal(approved.reviewed_by, lead);
+    assert.equal((await rows("SELECT id FROM attendance.check_in_reversals WHERE check_in_id=$1", [id])).length, 2);
+    assert.ok(approved.reviewed_at >= approved.initiated_at);
+    assert.equal(await total(), 0);
+    assert.equal((await repository.overview(event)).checkIns.length, 0);
+    assert.equal((await repository.search(event, person.id, null))[0].checkedIn, false);
+    await assert.rejects(requestReversal(id, op), /no longer effective/);
+    await assert.rejects(rows("UPDATE attendance.check_ins SET reversal_id=NULL WHERE id=$1", [id]), /history/);
+    const replacement = await repository.record(event, "registered", person.id, op);
+    assert.notEqual(replacement, id);
+    assert.equal(await total(), 1);
+    await call("POST", path + "/close", manager, 204);
+    await assert.rejects(reverse(replacement, lead, "  "), { code: "23514" });
+    const direct = await reverse(replacement, lead);
+    assert.equal(direct.status, "DIRECT");
+    assert.equal(direct.initiated_by, lead);
+    assert.ok(direct.initiated_at);
+    assert.equal(direct.reviewed_by, null);
+    assert.equal(direct.reviewed_at, null);
+    assert.equal(direct.reason, "Verified incorrect check-in");
+    await assert.rejects(decide(direct.id, lead, "REJECTED"), /pending reversal/);
+    await assert.rejects(reverse(replacement, lead), /no longer effective/);
+    assert.equal(await total(), 0);
+    assert.equal((await rows("SELECT id FROM attendance.check_ins WHERE service_occurrence_id=$1", [event])).length, 2);
+});
+
+test("provisional reversals remove tasks and reconciliation never transfers a request to a duplicate's target", async () => {
+    const op = await actor(operator);
+    const lead = await actor(manager);
+    const event = await reversalEvent();
+    const phone = "+2348031234571";
+    const id = await repository.createContact({ firstName: "Ada", phoneNumber: phone });
+    const task = async () => (await repository.tasks()).find(row => row.id === id);
+    const initial = await repository.record(event, "provisional", id, op);
+    assert.equal((await task()).visits, 1);
+    await assert.rejects(repository.record(event, "provisional", id, op), /Already checked/);
+    const { id: request } = await reverse(initial, lead);
+    assert.equal(await task(), undefined);
+    assert.equal((await repository.search(event, id, null))[0].checkedIn, false);
+    const replacement = await repository.record(event, "provisional", id, op);
+    const pending = await requestReversal(replacement, op);
+    const canonical = await repository.record(event, "registered", person.id, lead);
+    await assert.rejects(requestReversal(canonical, op), { code: "42501" });
+    await call("POST", "check-ins/" + canonical + "/reversal-requests", operator, 403, { reason: "Other recorder" });
+    await rows("INSERT INTO people.phone_numbers(person_id,phone_number,is_primary) VALUES ($1,$2,false)", [person.id, phone]);
+    await db.transaction(tx => new AttendanceRepository(client(tx)).reconcile(id, person.id, lead));
+    assert.equal(await task(), undefined);
+    const [original] = await rows("SELECT * FROM attendance.check_ins WHERE id=$1", [initial]);
+    assert.equal(original.person_id, null);
+    assert.equal(original.reversal_id, request);
+    await assert.rejects(decide(pending, lead), /no longer effective/);
+    await decide(pending, lead, "REJECTED");
+    await assert.rejects(requestReversal(replacement, op), /no longer effective/);
+    assert.equal((await repository.overview(event)).checkIns[0].id, canonical);
+    await reverse(canonical, lead);
+    assert.equal((await repository.overview(event)).checkIns.length, 0);
+    const [duplicate] = await rows("SELECT duplicate_of FROM attendance.check_ins WHERE id=$1", [replacement]);
+    assert.equal(duplicate.duplicate_of, canonical);
+});
+
+test("a pending visit keeps its identity through reconciliation and ignores a reversed registered match", async () => {
+    const op = await actor(operator);
+    const lead = await actor(manager);
+    const phone = "+2348031234572";
+    const event = await reversalEvent();
+    const previous = await repository.record(event, "registered", person.id, op);
+    await decide(await requestReversal(previous, op), lead);
+    const id = await repository.createContact({ lastName: "Test", phoneNumber: phone });
+    const visit = await repository.record(event, "provisional", id, op);
+    const request = await requestReversal(visit, op);
+    await rows("INSERT INTO people.phone_numbers(person_id,phone_number,is_primary) VALUES ($1,$2,false)", [person.id, phone]);
+    await db.transaction(tx => new AttendanceRepository(client(tx)).reconcile(id, person.id, lead));
+    const { checkIns } = await repository.overview(event);
+    assert.equal(checkIns.length, 1);
+    assert.equal(checkIns[0].id, visit);
+    assert.equal(checkIns[0].personId, person.id);
+    await decide(request, lead);
+    assert.equal((await repository.overview(event)).checkIns.length, 0);
+    await assert.rejects(rows("DELETE FROM attendance.check_ins WHERE id=$1", [visit]), /history/);
+});
+
+test("a dual-role requester cannot decide or bypass their own pending request", async () => {
+    const lead = await actor(manager);
+    const event = await reversalEvent();
+    const id = await repository.record(event, "provisional", contact.id, lead);
+    await rows(`INSERT INTO identity.user_roles(user_id,role_id)
+        SELECT $1,id FROM identity.roles WHERE code='CHECK_IN_OPERATOR'`, [lead]);
+    try {
+        const request = await requestReversal(id, lead);
+        await assert.rejects(decide(request, lead), { code: "23514" });
+        await assert.rejects(decide(request, lead, "REJECTED"), { code: "23514" });
+        await assert.rejects(reverse(id, lead), { code: "23514" });
+        for (const path of ["reversals/" + request + "/approve", "reversals/" + request + "/reject",
+            "check-ins/" + id + "/reverse"])
+            await call("POST", path, manager, 403, { reason: "Same requester" });
+        assert.equal((await repository.overview(event)).checkIns.length, 1);
+        assert.deepEqual(await rows("SELECT id,status FROM attendance.check_in_reversals WHERE check_in_id=$1", [id]),
+            [{ id: request, status: "PENDING" }]);
+    } finally {
+        await rows(`DELETE FROM identity.user_roles WHERE user_id=$1 AND role_id IN
+            (SELECT id FROM identity.roles WHERE code='CHECK_IN_OPERATOR')`, [lead]);
+    }
+});
+
+test("reversal API scopes history, validates reasons and serializes competing requests and decisions", async () => {
+    const event = await reversalEvent();
+    const op = await actor(operator);
+    const path = "occurrences/" + event;
+    const reason = { reason: "  Incorrect person  " };
+    const regular = { kind: "registered", id: person.id };
+    await call("PUT", path + "/delegations/" + op, manager, 204);
+    await call("POST", path + "/open", operator, 204);
+    const { id } = await call("POST", "check-ins?occurrenceId=" + event, operator, 201, regular);
+    const submit = "check-ins/" + id + "/reversal-requests";
+    const direct = "check-ins/" + id + "/reverse";
+    const history = "reversals?checkInId=" + id;
+    const overview = () => call("GET", "overview?occurrenceId=" + event, manager, 200);
+    await call("POST", direct, operator, 403, reason);
+    await call("POST", submit, manager, 403, reason);
+    await call("POST", direct, "LEADERSHIP", 403, reason);
+    await call("POST", submit, "LEADERSHIP", 403, reason);
+    await call("GET", "reversals", admin, 403);
+    await call("GET", "reversals?status=WRONG", manager, 400);
+    await call("GET", "reversals/not-a-uuid", manager, 400);
+    await call("POST", "check-ins/" + event + "/reverse", manager, 404, reason);
+    for (const input of [{}, { reason: " \t " }, { reason: 123 }, { reason: "x".repeat(1001) },
+        { ...reason, initiatedBy: op }]) await call("POST", submit, operator, 400, input);
+
+    const race = async (url, uid, payload) => Promise.all([1, 2].map(() => app.inject({
+        method: "POST", url: "/api/attendance/" + url, headers: { uid }, payload
+    })));
+    const submissions = await race(submit, operator, reason);
+    assert.deepEqual(submissions.map(r => r.statusCode).sort(), [201, 409]);
+    const pending = submissions.find(r => r.statusCode === 201).json();
+    assert.equal(pending.reason, "Incorrect person");
+    assert.equal(pending.initiatedBy, op);
+    assert.equal(pending.recordedBy, op);
+    assert.equal(pending.status, "PENDING");
+    const detail = "reversals/" + pending.id;
+    assert.deepEqual(await call("GET", detail, "LEADERSHIP", 200), pending);
+    for (const decision of ["approve", "reject"])
+        await call("POST", detail + "/" + decision, "LEADERSHIP", 403, reason);
+    assert.deepEqual(await call("GET", detail, operator, 200), pending);
+    assert.deepEqual(await call("GET", "reversals?status=PENDING&occurrenceId=" + event, manager, 200), [pending]);
+    await call("POST", detail + "/approve", operator, 403, reason);
+    await call("POST", detail + "/reject", manager, 400, { reason: " " });
+    const rejected = await call("POST", detail + "/reject", manager, 200, { reason: "Attendance verified" });
+    assert.equal(rejected.status, "REJECTED");
+    assert.equal(rejected.isEffective, true);
+    assert.equal((await overview()).checkIns.length, 1);
+    await call("POST", detail + "/approve", manager, 409, reason);
+    const retry = await call("POST", submit, operator, 201, reason);
+    const approvals = await race("reversals/" + retry.id + "/approve", manager, { reason: "Confirmed mistake" });
+    assert.deepEqual(approvals.map(r => r.statusCode).sort(), [200, 409]);
+    const approved = approvals.find(r => r.statusCode === 200).json();
+    assert.equal(approved.status, "APPROVED");
+    assert.equal(approved.reviewedBy, await actor(manager));
+    assert.equal(approved.reviewReason, "Confirmed mistake");
+    assert.equal(approved.isEffective, false);
+    assert.deepEqual(await call("GET", history, "LEADERSHIP", 200), [approved, { ...rejected, isEffective: false }]);
+    assert.deepEqual(await call("GET", history, operator, 200), [approved, { ...rejected, isEffective: false }]);
+    const totals = await overview();
+    assert.equal(totals.checkIns.length, 0);
+    assert.equal(totals.history.find(row => row.id === event).checkedIn, 0);
+    await call("POST", direct, manager, 409, reason);
+    await call("POST", submit, operator, 409, reason);
+    const replacement = await call("POST", "check-ins", operator, 201, regular);
+    assert.notEqual(replacement.id, id);
+    await call("POST", path + "/close", operator, 204);
+    const after = "check-ins/" + replacement.id;
+    const final = await call("POST", after + "/reversal-requests", operator, 201, reason);
+    const resolved = await call("POST", after + "/reverse", manager, 200, { reason: "Reviewed after close" });
+    assert.equal(resolved.id, final.id);
+    assert.equal(resolved.status, "APPROVED");
+    assert.equal(resolved.reason, final.reason);
+    assert.equal(resolved.reviewReason, "Reviewed after close");
+    assert.equal((await call("GET", "reversals?checkInId=" + replacement.id, manager, 200)).length, 1);
+    await call("POST", "check-ins", operator, 409, regular);
+});
+
+test("direct reversal removes provisional tasks, allows re-entry and preserves reconciliation history", async () => {
+    const event = await reversalEvent();
+    const path = "occurrences/" + event;
+    const reason = { reason: "Incorrect provisional check-in" };
+    const phone = "+2348031234573";
+    await call("POST", path + "/open", manager, 204);
+    const { id } = await call("POST", "quick-check-ins", operator, 201, { firstName: "Ada", phoneNumber: phone });
+    const search = async () => (await call("POST", "search", operator, 200, { query: phone }))[0];
+    const contact = await search();
+    const task = async () => (await call("GET", "registration-tasks", manager, 200)).find(t => t.id === contact.id);
+    assert.equal((await task()).visits, 1);
+    const direct = await call("POST", "check-ins/" + id + "/reverse", manager, 200, reason);
+    assert.equal(direct.status, "DIRECT");
+    assert.equal(direct.initiatedBy, await actor(manager));
+    assert.equal(direct.reviewedBy, null);
+    assert.ok(direct.recordedByName);
+    assert.deepEqual(await call("GET", "reversals/" + direct.id, "LEADERSHIP", 200), direct);
+    assert.equal((await search()).checkedIn, false);
+    assert.equal(await task(), undefined);
+    await call("GET", "reversals/" + direct.id, operator, 404);
+    assert.deepEqual(await call("GET", "reversals?occurrenceId=" + event, operator, 200), []);
+    assert.deepEqual(await call("GET", "reversals/" + direct.id, manager, 200), direct);
+    const replacement = await call("POST", "check-ins", operator, 201, { kind: "provisional", id: contact.id });
+    const request = await call("POST", "check-ins/" + replacement.id + "/reversal-requests", operator, 201, reason);
+    const canonical = await call("POST", "check-ins", operator, 201, { kind: "registered", id: person.id });
+    await rows("INSERT INTO people.phone_numbers(person_id,phone_number,is_primary) VALUES ($1,$2,false)", [person.id, phone]);
+    await call("POST", "reconcile", manager, 204, { provisionalId: contact.id, personId: person.id });
+    assert.equal(await task(), undefined);
+    const detail = "reversals/" + request.id;
+    await call("POST", detail + "/approve", manager, 409, reason);
+    const rejected = await call("POST", detail + "/reject", manager, 200, { reason: "Already merged" });
+    assert.equal(rejected.duplicateOf, canonical.id);
+    const result = await call("GET", "overview?occurrenceId=" + event, manager, 200);
+    assert.deepEqual(result.checkIns.map(row => row.id), [canonical.id]);
+    await call("POST", path + "/close", manager, 204);
+});
+
+test("rolling back an in-place approval retains the request, visit and registration task", async () => {
+    const event = await reversalEvent();
+    const op = await actor(operator);
+    const lead = await actor(manager);
+    const visit = await repository.record(event, "provisional", contact.id, op);
+    const pending = await requestReversal(visit, op);
+    await assert.rejects(db.transaction(async tx => {
+        const records = new ReversalRepository(client(tx));
+        await records.lockVisit({ checkInId: visit });
+        const result = await records.reverse(visit, lead, "Confirmed incorrect");
+        assert.equal(result.id, pending);
+        assert.equal(result.isEffective, false);
+        throw new Error("Abort before commit");
+    }), /Abort before commit/);
+    const restored = await call("GET", "reversals/" + pending, manager, 200);
+    assert.equal(restored.status, "PENDING");
+    assert.equal(restored.reviewedBy, null);
+    assert.equal(restored.isEffective, true);
+    assert.equal((await rows("SELECT * FROM attendance.registration_tasks WHERE check_in_id=$1", [visit])).length, 1);
+});
+
+test("my check-ins lists only the authenticated recorder's visits across open and closed services", async () => {
+    const event = await reversalEvent();
+    const op = await actor(operator);
+    const lead = await actor(manager);
+    const path = "occurrences/" + event;
+    await call("GET", "my-check-ins", manager, 403);
+    await call("GET", "my-check-ins", "LEADERSHIP", 403);
+    await call("POST", path + "/open", manager, 204);
+    const visit = await repository.record(event, "registered", person.id, op);
+    await repository.record(event, "provisional", contact.id, lead);
+    const mine = async () => (await call("GET", "my-check-ins?operatorId=" + lead, operator, 200))
+        .filter(row => row.occurrenceId === event);
+    const initial = await mine();
+    assert.equal(initial.length, 1);
+    assert.equal(initial[0].checkInId, visit);
+    assert.equal(initial[0].open, true);
+    assert.equal(initial[0].status, "CHECKED_IN");
+    assert.equal(initial[0].attendeeName, "Ada Test");
+    assert.ok(Date.parse(initial[0].recordedAt));
+    const pending = await requestReversal(visit, op);
+    assert.equal((await mine())[0].status, "PENDING");
+    await decide(pending, lead, "REJECTED");
+    assert.equal((await mine())[0].status, "REJECTED");
+    await call("POST", path + "/close", manager, 204);
+    await reverse(visit, lead);
+    assert.deepEqual(await mine(), [{ ...initial[0], open: false, status: "REVERSED" }]);
 });

@@ -1,3 +1,5 @@
+import ReversalService from "./application/reversal.service.ts";
+import ReversalRepository from "./infrastructure/reversal.repository.ts";
 import ServiceConfigurationService from "./application/service-configuration.service.ts";
 import ServiceConfigurationRepository from "./infrastructure/service-configuration.repository.ts";
 import AttendanceAuthorization from "./application/attendance.authorization.ts";
@@ -16,7 +18,11 @@ const attendanceModule: FastifyPluginAsync = async (app) => {
         callback => app.transactionManager.withTransaction(client => callback(new AttendanceRepository(client)))
     );
 
-    app.register(attendanceRoutes, { service, configuration });
+    const reversals = new ReversalService(access,
+        callback => app.transactionManager.withTransaction(client => callback(new ReversalRepository(client)))
+    );
+
+    app.register(attendanceRoutes, { service, configuration, reversals });
 
     let timer: NodeJS.Timeout;
     const maintainCalendar = async () => {

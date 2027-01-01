@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { AttendanceConflict, type Candidate, type QuickContact, type RegistrationTask, type RegisterRow } from "../domain/attendance.model.ts";
+import { AttendanceConflict, type Candidate, type QuickContact, type RegistrationTask, type RegisterRow, type RecordedCheckIn } from "../domain/attendance.model.ts";
 
 class AttendanceRepository {
     constructor(private readonly db: PoolClient) {}
@@ -94,7 +94,7 @@ class AttendanceRepository {
             SELECT DISTINCT ON (kind, id) id, name, kind, right(phone_number, 4) AS "phoneSuffix",
                 EXISTS (
                     SELECT 1 FROM attendance.check_ins c
-                    WHERE c.service_occurrence_id = $3 AND c.duplicate_of IS NULL
+                    WHERE c.service_occurrence_id = $3 AND c.is_effective
                       AND ((kind = 'registered' AND c.person_id = candidates.id)
                         OR (kind = 'provisional' AND c.provisional_id = candidates.id))
                 ) AS "checkedIn"
@@ -171,19 +171,51 @@ class AttendanceRepository {
         await this.lockPerson(personId);
 
         // Preserve both audit records when a regular check-in already exists.
-        await this.db.query(`
+        const linked = await this.db.query(`
             UPDATE attendance.check_ins c SET person_id = $2, duplicate_of = (
                 SELECT existing.id FROM attendance.check_ins existing
-                WHERE existing.person_id = $2 AND existing.duplicate_of IS NULL
+                WHERE existing.person_id = $2 AND existing.is_effective
                   AND existing.service_occurrence_id = c.service_occurrence_id
+                FOR UPDATE
             )
-            WHERE c.provisional_id = $1 AND c.person_id IS NULL
+            WHERE c.provisional_id = $1 AND c.person_id IS NULL AND c.is_effective
         `, [id, personId]);
+        if (!linked.rowCount) throw new AttendanceConflict("No outstanding visits to link.");
         await this.db.query(`
             UPDATE attendance.provisional_contacts
             SET resolved_person_id = $2, resolved_by = $3, resolved_at = now()
             WHERE id = $1
         `, [id, personId, operator]);
+    }
+
+    async recordedBy(operator: string) {
+        const { rows } = await this.db.query<RecordedCheckIn>(`
+            SELECT c.id AS "checkInId", o.id AS "occurrenceId", o.name AS "serviceName",
+                coalesce((o.scheduled_start_at AT TIME ZONE 'Africa/Lagos')::date, o.original_date)::text AS "serviceDate",
+                o.opened_at IS NOT NULL AND o.closed_at IS NULL AS open,
+                CASE WHEN p.id IS NULL THEN concat_ws(' ', q.first_name, q.middle_name, q.last_name)
+                     ELSE concat_ws(' ', p.first_name, p.middle_name, p.last_name) END AS "attendeeName",
+                c.recorded_at AS "recordedAt",
+                CASE WHEN c.duplicate_of IS NOT NULL THEN 'DUPLICATE'
+                     WHEN c.reversal_id IS NOT NULL THEN 'REVERSED'
+                     WHEN r.pending THEN 'PENDING'
+                     WHEN r.check_in_id IS NOT NULL THEN 'REJECTED'
+                     ELSE 'CHECKED_IN' END AS status
+            FROM attendance.check_ins c
+            JOIN attendance.service_occurrences o ON o.id = c.service_occurrence_id
+            LEFT JOIN people.persons p ON p.id = c.person_id
+            LEFT JOIN attendance.provisional_contacts q ON q.id = c.provisional_id
+            LEFT JOIN (
+                SELECT check_in_id, bool_or(status = 'PENDING') AS pending
+                FROM attendance.check_in_reversals
+                WHERE initiated_by = $1 AND status IN ('PENDING', 'REJECTED')
+                GROUP BY check_in_id
+            ) r ON r.check_in_id = c.id
+            WHERE c.recorded_by = $1
+            ORDER BY open DESC, coalesce(o.scheduled_start_at, o.original_date AT TIME ZONE 'Africa/Lagos') DESC,
+                o.id, c.recorded_at, c.id
+        `, [operator]);
+        return rows;
     }
 
     async overview(id?: string) {
@@ -204,7 +236,7 @@ class AttendanceRepository {
             FROM attendance.check_ins c JOIN identity.users u ON u.id = c.recorded_by
             LEFT JOIN people.persons p ON p.id = c.person_id
             LEFT JOIN attendance.provisional_contacts q ON q.id = c.provisional_id
-            WHERE c.service_occurrence_id = $1 AND c.duplicate_of IS NULL
+            WHERE c.service_occurrence_id = $1 AND c.is_effective
             ORDER BY c.recorded_at DESC
         `, [occurrence?.id ?? null]);
         const history = await this.db.query<{ id: string; date: string; checkedIn: number }>(`
@@ -212,7 +244,7 @@ class AttendanceRepository {
                 coalesce((o.scheduled_start_at AT TIME ZONE 'Africa/Lagos')::date, o.original_date)::text AS date,
                 count(c.id)::int AS "checkedIn"
             FROM attendance.service_occurrences o LEFT JOIN attendance.check_ins c
-                ON c.service_occurrence_id=o.id AND c.duplicate_of IS NULL
+                ON c.service_occurrence_id=o.id AND c.is_effective
             WHERE o.opened_at IS NOT NULL OR o.origin='LEGACY'
             GROUP BY o.id ORDER BY date DESC, o.scheduled_start_at DESC, o.id LIMIT 12
         `);
@@ -222,7 +254,7 @@ class AttendanceRepository {
 
 type I_AttendanceRepository = Pick<AttendanceRepository,
     "sessions" | "current" | "lockSession" | "delegated" | "delegate" | "transition" |
-    "search" | "createContact" | "record" | "tasks" | "reconcile" | "overview"
+    "recordedBy" | "search" | "createContact" | "record" | "tasks" | "reconcile" | "overview"
 >;
 
 export type { I_AttendanceRepository };
