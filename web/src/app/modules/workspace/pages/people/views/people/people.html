@@ -1,15 +1,17 @@
 <div class="mx-auto w-full max-w-6xl py-3">
+  @let hasRecords = peopleService.members().length > 0;
   <header class="mb-2.5">
     <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl mb-2.5">People</h1>
 
-    <p>Browse the directory and view individual profiles.</p>
+    <p>{{ hasRecords ? 'Showing registrations from this session only.' : 'Browse the directory and view individual
+      profiles.' }}</p>
   </header>
 
 
   <div hlmButtonGroup class="py-3.5" aria-label="Member categories">
     @for (item of categories; track item.value) {
     <div hlmButtonGroup>
-      <button hlmBtn type="button" variant="outline" class="cursor-pointer"
+      <button hlmBtn type="button" variant="outline" class="cursor-pointer" [disabled]="!hasRecords"
         [attr.aria-pressed]="category() === item.value" (click)="selectCategory(item.value)">
         {{ item.label }}
       </button>
@@ -27,7 +29,8 @@
 
         <div class="flex flex-col leading-tight">
           <h2 class="order-last mt-0.5 text-xs text-muted-foreground sm:text-sm">{{ metric.label }}</h2>
-          <p class="font-display text-xl font-semibold tabular-nums sm:text-2xl">{{ metric.count | number }}</p>
+          <p class="font-display text-xl font-semibold tabular-nums sm:text-2xl">{{ hasRecords ? (metric.count | number)
+            : '—' }}</p>
         </div>
       </div>
     </div>
@@ -41,12 +44,12 @@
           <ng-icon name="lucideSearch" aria-hidden="true" />
         </hlm-input-group-addon>
 
-        <input #search hlmInputGroupInput type="search" aria-label="Search by name, phone or ID"
-          placeholder="Search by name, phone or ID…" class="h-full min-w-0 text-lg sm:text-base" [value]="searchQuery()"
-          (input)="searchQuery.set(search.value)" />
+        <input #search hlmInputGroupInput type="search" [disabled]="!hasRecords"
+          aria-label="Search by name, phone or ID" placeholder="Search by name, phone or ID…"
+          class="h-full min-w-0 text-lg sm:text-base" [value]="searchQuery()" (input)="searchQuery.set(search.value)" />
       </hlm-input-group>
 
-      <button hlmBtn type="button" variant="outline" class="cursor-pointer bg-card"
+      <button hlmBtn type="button" variant="outline" class="cursor-pointer bg-card" [disabled]="!hasRecords"
         [attr.aria-expanded]="filtersOpen()" aria-controls="people-filters" (click)="filtersOpen.set(!filtersOpen())">
         <ng-icon name="lucideListFilter" aria-hidden="true" />
         Filters
@@ -56,7 +59,7 @@
       </button>
 
       @if (peopleService.canRegister()) {
-        <app-register-person (registered)="registered($event)" />
+      <app-register-person (registered)="registered($event)" />
       }
     </div>
 
@@ -144,7 +147,8 @@
               </td>
               <td hlmTd>{{ member.unit }}</td>
               <td hlmTd>
-                <ng-container [ngTemplateOutlet]="statusBadge" [ngTemplateOutletContext]="{ $implicit: member.status }" />
+                <ng-container [ngTemplateOutlet]="statusBadge"
+                  [ngTemplateOutletContext]="{ $implicit: member.status }" />
               </td>
               <td hlmTd class="pe-4 text-end">
                 <button hlmBtn type="button" variant="ghost" size="icon" class="rounded-lg"
@@ -211,6 +215,16 @@
         </nav>
         }
       </footer>
+      } @else if (!hasRecords) {
+      <div role="status" class="flex flex-col items-center px-4 py-7.5 text-center">
+        <span class="mb-1.5">
+          <ng-icon name="lucideUsers" size="1.5rem" aria-hidden="true" />
+        </span>
+        <p class="text-base font-semibold">Directory unavailable</p>
+        @if (peopleService.canRegister()) {
+        <p class="mt-0.5 text-xs text-muted-foreground sm:text-sm">You can still register new people.</p>
+        }
+      </div>
       } @else {
       <div class="px-4 py-10 text-center">
         <p role="status" class="font-medium">No people match your search or filters.</p>

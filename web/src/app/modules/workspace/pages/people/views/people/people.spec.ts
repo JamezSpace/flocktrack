@@ -1,3 +1,5 @@
+import { PeopleService } from '../../services/people.service';
+import { sampleMembers } from '../../../../testing/people.fixture';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -41,6 +43,9 @@ describe('People', () => {
   });
 
   it('shows the first page and finds members by ID', () => {
+    vi.spyOn(TestBed.inject(PeopleService), 'members').mockReturnValue(sampleMembers);
+    permissions.set(['people.persons.read']);
+    fixture.detectChanges();
     expect(page.querySelector('h1')?.textContent).toBe('People');
     expect(page.querySelectorAll('tbody tr')).toHaveLength(10);
 
@@ -54,6 +59,9 @@ describe('People', () => {
   });
 
   it('does not offer registration to leadership without operational permission', () => {
+    expect(page.textContent).toContain('Directory unavailable');
+    expect(page.textContent).not.toContain('You can still register new people.');
+    expect(page.querySelector('tbody')).toBeNull();
     expect(page.textContent).not.toContain('Register Person');
     expect(page.querySelector('app-register-person')).toBeNull();
   });
@@ -62,6 +70,7 @@ describe('People', () => {
     permissions.set(['people.persons.register', 'people.reference_data.read']);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    expect(page.textContent).toContain('You can still register new people.');
     const choose = async (id: string, label: string) => {
       document.getElementById(id)!.click();
       await fixture.whenStable();
@@ -103,7 +112,7 @@ describe('People', () => {
       academic: { isUiStudent: false },
       residence: { residenceType: 'OFF_CAMPUS', address: 'Ibadan' },
     });
-    expect(page.querySelector('tbody')!.textContent).not.toContain('Ada Test');
+    expect(page.textContent).not.toContain('Ada Test');
     request.flush({
       id: 'visitor-id',
       firstName: 'Ada',
@@ -118,6 +127,9 @@ describe('People', () => {
   });
 
   it('keeps the pressed category in sync with the directory', () => {
+    vi.spyOn(TestBed.inject(PeopleService), 'members').mockReturnValue(sampleMembers);
+    permissions.set(['people.persons.read']);
+    fixture.detectChanges();
     const group = page.querySelector('[aria-label="Member categories"]')!;
     const buttons = Array.from(group.querySelectorAll('button'));
     const pressed = () =>
@@ -143,6 +155,9 @@ describe('People', () => {
   });
 
   it('resets pagination when switching to workers', () => {
+    vi.spyOn(TestBed.inject(PeopleService), 'members').mockReturnValue(sampleMembers);
+    permissions.set(['people.persons.read']);
+    fixture.detectChanges();
     page.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!.click();
     fixture.detectChanges();
     expect(page.querySelector('footer [role="status"]')?.textContent).toContain('Showing 11');
