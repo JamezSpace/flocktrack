@@ -1,10 +1,11 @@
+import { HlmToaster } from '@spartan-ng/helm/sonner';
 import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ApiActivity } from './core/interceptor/loading.interceptor';
 import { Router, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, HlmToaster],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css',
