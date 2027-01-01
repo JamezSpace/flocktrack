@@ -3,6 +3,11 @@
   --nav-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
+main:has(> app-check-in) {
+  display: flex;
+  flex-direction: column;
+}
+
 main.with-bottom-nav {
   padding-bottom: calc(var(--nav-height) + var(--nav-bottom) + 1rem);
 }
