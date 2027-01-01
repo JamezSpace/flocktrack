@@ -42,9 +42,6 @@
                 </button>
               }
             </header>
-            @if (notice()) {
-              <p role="status" class="mt-4 text-sm text-primary">{{ notice() }}</p>
-            }
             @if (data.error()) {
               <div class="mt-6 rounded-xl border p-6 text-center" role="alert">
                 Could not load reference data.

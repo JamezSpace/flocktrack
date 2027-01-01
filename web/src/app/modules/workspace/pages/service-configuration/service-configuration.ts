@@ -1,3 +1,4 @@
+import { toast } from '@spartan-ng/brain/sonner';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -82,7 +83,6 @@ export class ServiceConfiguration {
   readonly editing = signal<Entry | null>(null);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
   readonly labels = {
     create: 'Add',
     update: 'Edit',
@@ -157,7 +157,6 @@ export class ServiceConfiguration {
     this.active.set(tab.key);
     this.query.set('');
     this.filter.set('');
-    this.notice.set('');
   }
 
   retry() {
@@ -167,7 +166,6 @@ export class ServiceConfiguration {
 
   open(sheet: HlmSheet, action: Action = 'create', entry: Entry | null = null) {
     this.error.set('');
-    this.notice.set('');
     this.action.set(action);
     this.editing.set(entry);
     const start =
@@ -259,7 +257,7 @@ export class ServiceConfiguration {
       this.query.set('');
       this.filter.set('');
       this.current().reload();
-      this.notice.set(
+      toast.success(
         {
           create: 'Added successfully.',
           update: 'Service type updated.',

@@ -1,3 +1,4 @@
+import { toast } from '@spartan-ng/brain/sonner';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmAlertDialogImports, type HlmAlertDialog } from '@spartan-ng/helm/alert-dialog';
@@ -17,7 +18,7 @@ export class CheckInControl {
   readonly action = input.required<'open' | 'close'>();
   readonly disabled = input(false);
   readonly overlay = input(false);
-  readonly changed = output<string>();
+  readonly changed = output<void>();
   readonly saving = signal(false);
 
   private confirmingId = '';
@@ -36,18 +37,19 @@ export class CheckInControl {
     const action = this.action();
     const service = this.service();
     this.saving.set(true);
-    let message = '';
     try {
       await this.attendance.transition(service.id, action);
-      message =
-        'Check-in ' + (action === 'open' ? 'opened' : 'closed') + ' for ' + service.name + '.';
+      toast.success(
+        'Check-in ' + (action === 'open' ? 'opened' : 'closed') + ' for ' + service.name + '.',
+      );
     } catch {
-      message =
-        'Could not ' + action + ' check-in. Check the latest service status and your permissions.';
+      toast.error(
+        'Could not ' + action + ' check-in. Check the latest service status and your permissions.',
+      );
     } finally {
       dialog?.close();
       this.saving.set(false);
-      this.changed.emit(message);
+      this.changed.emit();
     }
   }
 }

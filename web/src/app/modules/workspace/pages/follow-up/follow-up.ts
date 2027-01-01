@@ -1,3 +1,4 @@
+import { toast } from '@spartan-ng/brain/sonner';
 import { DatePipe } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideRefreshCw, lucideUsers } from '@ng-icons/lucide';
@@ -57,9 +58,13 @@ export class FollowUp {
   );
   readonly canRegister = computed(() => this.permissions().includes('people.persons.register'));
   readonly selected = signal<Task | null>(null);
+  registrationSaved() {
+    toast.success('Registration saved. Review the match to link attendance.');
+    this.tasks.reload();
+  }
+
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly message = signal('');
 
   async link(dialog: HlmAlertDialog) {
     const task = this.selected();
@@ -72,7 +77,7 @@ export class FollowUp {
           personId: task.personId,
         }),
       );
-      this.message.set('Attendance linked to ' + task.personName + '.');
+      toast.success('Attendance linked to ' + task.personName + '.');
       dialog.close();
       this.tasks.reload();
     } catch {

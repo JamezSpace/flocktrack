@@ -46,9 +46,6 @@
       </header>
 
       <div hlmCardContent class="min-w-0 px-4">
-        @if (message()) {
-          <p role="status" class="mb-4 text-primary">{{ message() }}</p>
-        }
         @if (tasks.isLoading()) {
           <p role="status">Loading outstanding visits…</p>
         } @else if (tasks.error()) {
@@ -117,10 +114,7 @@
                       } @else if (canRegister()) {
                         <app-register-person
                           [contact]="task"
-                          (registered)="
-                            message.set('Registration saved. Review the match to link attendance.');
-                            tasks.reload()
-                          "
+                          (registered)="registrationSaved()"
                         />
                       }
                     </td>

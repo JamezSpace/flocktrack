@@ -1,3 +1,4 @@
+import { toast } from '@spartan-ng/brain/sonner';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -99,7 +100,6 @@ export class ReferenceData {
   readonly editing = signal<Entry | null>(null);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly notice = signal('');
   readonly hallTypes = { PUBLIC_HALL: 'Public hall', PRIVATE_HALL: 'Private hall' };
   readonly form = new FormGroup({
     name: new FormControl('', {
@@ -147,7 +147,6 @@ export class ReferenceData {
     this.active.set(tab.key);
     this.query.set('');
     this.faculty.set('');
-    this.notice.set('');
     this.page.set(0);
   }
 
@@ -192,7 +191,7 @@ export class ReferenceData {
       await firstValueFrom(
         entry ? this.api.patch(endpoint + '/' + entry.id, input) : this.api.post(endpoint, input),
       );
-      this.notice.set(input.name + (entry ? ' updated.' : ' added.'));
+      toast.success(input.name + (entry ? ' updated.' : ' added.'));
       this.query.set('');
       this.faculty.set('');
       this.page.set(0);

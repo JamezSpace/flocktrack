@@ -1,3 +1,4 @@
+import { toast } from '@spartan-ng/brain/sonner';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -65,7 +66,6 @@ export class Invitations {
   );
   readonly query = signal('');
   readonly deliveryFilter = signal('');
-  readonly message = signal('');
   readonly error = signal('');
   readonly pending = signal<{ id: string; email: string } | null>(null);
   readonly busy = signal('');
@@ -116,7 +116,6 @@ export class Invitations {
 
     this.busy.set('send');
     this.error.set('');
-    this.message.set('');
     const input = this.form.getRawValue();
     try {
       const result = await firstValueFrom(
@@ -128,7 +127,7 @@ export class Invitations {
       if (result.status === 'ACCEPTED') {
         this.pending.set({ id: result.operationId, email: input.email });
       } else {
-        this.message.set('Account created. Check the delivery status below.');
+        toast.success('Account created. Check the delivery status below.');
       }
       this.form.reset();
       sheet.close();
@@ -158,12 +157,12 @@ export class Invitations {
           {},
         ),
       );
-      this.message.set(
+      toast.info(
         'New invitation for ' + row.email + ' • ' + this.deliveryLabels[result.deliveryStatus],
       );
       this.list.reload();
     } catch {
-      this.message.set('Could not confirm the resend. Refresh the list before trying again.');
+      toast.error('Could not confirm the resend. Refresh the list before trying again.');
     } finally {
       this.busy.set('');
     }

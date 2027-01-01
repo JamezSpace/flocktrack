@@ -1,3 +1,4 @@
+import { toast } from '@spartan-ng/brain/sonner';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -63,6 +64,7 @@ describe('Administrator invitations', () => {
       expect(cells[4].textContent?.trim()).toBe(accountStatus);
       expect(!!cells[5].querySelector('button')).toBe(accountStatus === 'pending');
     });
+    const info = vi.spyOn(toast, 'info');
     rows[1].querySelector('button')!.click();
     http
       .expectOne({ method: 'POST', url: '/api/identity/users/FAILEDpending/invitations/resend' })
@@ -71,9 +73,8 @@ describe('Administrator invitations', () => {
     harness.detectChanges();
     http.expectOne(url).flush(records);
     await harness.fixture.whenStable();
-    expect(harness.routeNativeElement!.textContent).toContain(
-      'New invitation for ada@example.org • Sent',
-    );
+    expect(info).toHaveBeenCalledWith('New invitation for ada@example.org • Sent');
+    info.mockRestore();
     http.verify();
   });
 

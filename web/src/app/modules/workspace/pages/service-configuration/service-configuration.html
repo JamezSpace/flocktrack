@@ -34,9 +34,6 @@
               </button>
             }
           </header>
-          @if (notice()) {
-            <p class="mt-4 text-primary" role="status">{{ notice() }}</p>
-          }
           @if (!can('read') || !can('read', 'service-types')) {
             <p role="alert" class="mt-5">You do not have permission to view these records.</p>
           } @else if (types.error() || current().error()) {
