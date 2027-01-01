@@ -24,3 +24,14 @@ export interface AttendanceServiceRegister {
   readonly provisionalCount: number;
   readonly checkIns: readonly AttendanceCheckIn[];
 }
+
+export interface RecordedCheckIn {
+  checkInId: string;
+  occurrenceId: string;
+  serviceName: string;
+  serviceDate: string;
+  open: boolean;
+  attendeeName: string;
+  recordedAt: string;
+  status: 'CHECKED_IN' | 'PENDING' | 'REVERSED' | 'REJECTED' | 'DUPLICATE';
+}

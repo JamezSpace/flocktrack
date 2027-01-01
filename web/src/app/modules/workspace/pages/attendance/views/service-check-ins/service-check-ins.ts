@@ -1,3 +1,6 @@
+import { toast } from '@spartan-ng/brain/sonner';
+import { ReversalService, reversalError, type Reversal } from '../../reversals/reversal.service';
+import { ReversalDialog } from '../../reversals/reversal-dialog';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -27,13 +30,18 @@ import { createPageArray, HlmPaginationImports } from '@spartan-ng/helm/paginati
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { hlmH2 } from '@spartan-ng/helm/typography';
-import { AttendanceService } from '../../services/attendance.service';
-
+import {
+  AttendanceService,
+  memberInitials,
+  dateFormat,
+  clock,
+} from '../../services/attendance.service';
 
 @Component({
   selector: 'app-service-check-ins',
   imports: [
     HlmAvatarImports,
+    ReversalDialog,
     HlmBreadcrumbImports,
     HlmButtonImports,
     HlmCardImports,
@@ -100,18 +108,60 @@ export class ServiceCheckIns {
     () => Boolean(this.searchQuery().trim()) || this.classification() !== 'all',
   );
 
+  protected readonly reversals = inject(ReversalService);
+  protected readonly audit = this.reversals.history(this.reversals.canReadAll, this.serviceId);
+  protected readonly errorMessage = reversalError;
+  protected readonly latest = computed(() => {
+    const byVisit = new Map<string, Reversal>();
+    if (this.audit.hasValue()) {
+      for (const row of this.audit.value())
+        if (!byVisit.has(row.checkInId)) byVisit.set(row.checkInId, row);
+    }
+    return byVisit;
+  });
+
+  protected refreshRegister(result?: Reversal) {
+    this.inspectedId.set(null);
+    if (result) toast.success('Check-in reversed.');
+    this.register.reload();
+    this.audit.reload();
+  }
+
+  protected readonly registerRows = computed(() => {
+    const live = this.service()?.checkIns ?? [];
+    const reversed = [...this.latest().values()].filter(
+      (row) => row.status === 'DIRECT' || row.status === 'APPROVED',
+    );
+    const excluded = new Set(reversed.map((row) => row.checkInId));
+    return [
+      ...live.filter((row) => !excluded.has(row.id)),
+      ...reversed.map((row) => ({
+        id: row.checkInId,
+        name: row.attendeeName,
+        initials: memberInitials(row.attendeeName),
+        recordedAt: row.recordedAt,
+        recordedBy: row.recordedByName,
+        dateLabel: dateFormat.format(new Date(row.recordedAt)),
+        timeLabel: clock.format(new Date(row.recordedAt)),
+        classification: null,
+      })),
+    ];
+  });
   protected readonly records = computed(() => {
     const query = this.searchQuery().trim().toLowerCase().replace(/\s+/g, ' ');
     const classification = this.classification();
     const direction = this.sortOrder() === 'oldest' ? 1 : -1;
 
-    return (this.service()?.checkIns ?? [])
+    return this.registerRows()
       .filter(
         (record) =>
           record.name.toLowerCase().includes(query) &&
           (classification === 'all' || record.classification === classification),
       )
-      .sort((first, second) => direction * (Date.parse(first.recordedAt) - Date.parse(second.recordedAt)));
+      .sort(
+        (first, second) =>
+          direction * (Date.parse(first.recordedAt) - Date.parse(second.recordedAt)),
+      );
   });
 
   protected readonly currentPage = linkedSignal({ source: this.records, computation: () => 1 });

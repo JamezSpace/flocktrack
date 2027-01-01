@@ -19,6 +19,9 @@
     <h1 [class]="hlmH2 + ' font-display tracking-tight'">Service check-ins</h1>
   </header>
 
+  @if(audit.isLoading()){<p role="status">Loading reversal history…</p>}
+  @else if(audit.error()){<p role="alert">Reversal history unavailable. {{errorMessage(audit.error())}}
+    <button hlmBtn variant="link" (click)="refreshRegister()">Retry</button></p>}
   @if (register.isLoading()) {
   <hlm-card class="mt-5 rounded-xl">
     <p hlmCardContent role="status" class="text-muted-foreground">Loading check-in records…</p>
@@ -139,8 +142,8 @@
               </td>
               <td hlmTd class="whitespace-normal">{{ record.recordedBy }}</td>
               <td hlmTd>
-                <ng-container [ngTemplateOutlet]="badge"
-                  [ngTemplateOutletContext]="{ $implicit: record.classification }" />
+                <ng-container [ngTemplateOutlet]="recordType"
+                  [ngTemplateOutletContext]="{ $implicit: record }" />
               </td>
               <td hlmTd class="pe-3">
                 <button hlmBtn type="button" variant="ghost" size="icon-sm" class="cursor-pointer rounded-md"
@@ -175,8 +178,8 @@
               <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <time class="tabular-nums" [attr.datetime]="record.recordedAt">{{ record.timeLabel
                   }}</time>
-                <ng-container [ngTemplateOutlet]="badge"
-                  [ngTemplateOutletContext]="{ $implicit: record.classification }" />
+                <ng-container [ngTemplateOutlet]="recordType"
+                  [ngTemplateOutletContext]="{ $implicit: record }" />
                 <span>Recorded by {{ record.recordedBy }}</span>
               </div>
             </div>
@@ -262,11 +265,16 @@
     </hlm-avatar>
   </ng-template>
 
-  <ng-template #badge let-classification>
-    <span class="classification-badge inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium"
-      [attr.data-classification]="classification">
-      {{ classification }}
-    </span>
+  <ng-template #recordType let-record>
+    @if(record.classification){
+      <span class="classification-badge inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium"
+        [attr.data-classification]="record.classification">{{ record.classification }}</span>
+    }
+    @if(latest().get(record.id); as item){
+      <span class="block text-xs font-semibold" [class.text-destructive]="!record.classification">
+        {{record.classification ? 'Reversal ' + reversals.labels[item.status].toLowerCase() : 'Reversed · ' + reversals.labels[item.status]}}
+      </span>
+    }
   </ng-template>
 
   <ng-template #details let-record>
@@ -285,9 +293,27 @@
       </div>
       <div>
         <dt class="text-muted-foreground">Recorded by</dt>
-        <dd class="mt-0.5 font-medium">{{ record.recordedBy }}</dd>
+        <dd class="mt-0.5 font-medium wrap-anywhere">{{ record.recordedBy }}</dd>
       </div>
     </dl>
+    @let auditRow = latest().get(record.id);
+    @if(auditRow){
+      <div class="grid gap-1 px-4 py-2 whitespace-normal wrap-anywhere text-sm">
+        <p>{{auditRow.initiatedByName}} · {{auditRow.reason}}</p>
+        @if(auditRow.reviewedByName){<p>{{auditRow.reviewedByName}} · {{auditRow.reviewReason}}</p>}
+      </div>
+    }
+    @if(record.classification && audit.hasValue() && !audit.isLoading()){
+      @if(auditRow?.status === 'PENDING'){
+        @if(auditRow && auditRow.isEffective && reversals.canDecide(auditRow)){
+          <button hlmBtn variant="destructive" size="sm" class="mx-4 mb-3"
+            (click)="dialog.open('approve',auditRow.id,record.name,service.name)">Approve reversal</button>
+        }
+      } @else if(reversals.canReverse() && (!auditRow || auditRow.isEffective)){
+        <button hlmBtn variant="destructive" size="sm" class="mx-4 mb-3"
+          (click)="dialog.open('reverse',record.id,record.name,service.name)">Reverse check-in</button>
+      }
+    }
   </ng-template>
   } @else {
   <hlm-card class="rounded-xl">
@@ -300,3 +326,5 @@
   </hlm-card>
   }
 </div>
+
+<app-reversal-dialog #dialog (changed)="refreshRegister($event)" (stale)="refreshRegister()" />

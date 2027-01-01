@@ -1,3 +1,6 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { AuthService } from '../../../../../../platform/identity/services/auth/auth.service';
 import { resource } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, type ParamMap, provideRouter } from '@angular/router';
@@ -72,6 +75,9 @@ describe('ServiceCheckIns', () => {
       imports: [ServiceCheckIns],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { state: () => ({}) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -134,7 +140,10 @@ describe('ServiceCheckIns', () => {
 
     const rows = dataRows();
     expect(
-      Array.from(nativeElement.querySelectorAll('table[hlmTable] thead[hlmTHead] th[hlmTh]'), (cell) => cell.textContent?.trim()),
+      Array.from(
+        nativeElement.querySelectorAll('table[hlmTable] thead[hlmTHead] th[hlmTh]'),
+        (cell) => cell.textContent?.trim(),
+      ),
     ).toEqual(['Attendee', 'Recorded at', 'Recorded by', 'Record type', 'Details']);
     expect(nativeElement.querySelectorAll('dl[aria-label="Attendance summary"] dd')).toHaveLength(
       3,

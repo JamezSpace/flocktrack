@@ -1,0 +1,37 @@
+<hlm-alert-dialog #modal>
+  <hlm-alert-dialog-content *hlmAlertDialogPortal class="sm:max-w-sm">
+    @if (target(); as item) {
+      <hlm-alert-dialog-header>
+        <h2 hlmAlertDialogTitle>{{ labels[item.action] }}</h2>
+        <p hlmAlertDialogDescription>{{ item.name }} · {{ item.service }}</p>
+      </hlm-alert-dialog-header>
+      <label class="grid gap-2 text-sm font-medium"
+        >Reason
+        <textarea
+          hlmTextarea
+          required
+          maxlength="1000"
+          rows="3"
+          [disabled]="saving()"
+          [value]="reason()"
+          #field
+          (input)="reason.set(field.value)"
+          placeholder="Explain your decision…"
+        ></textarea>
+      </label>
+      @if (error()) {
+        <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+      }
+      <hlm-alert-dialog-footer>
+        <button hlmAlertDialogCancel [disabled]="saving()">Cancel</button>
+        @if (error()) {
+          <button hlmBtn (click)="modal.close(); stale.emit()">Refresh</button>
+        } @else {
+          <button hlmBtn [disabled]="invalid() || saving()" (click)="submit()">
+            {{ saving() ? 'Saving…' : labels[item.action] }}
+          </button>
+        }
+      </hlm-alert-dialog-footer>
+    }
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>

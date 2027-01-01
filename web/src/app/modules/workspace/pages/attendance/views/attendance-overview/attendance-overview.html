@@ -10,7 +10,7 @@
     </article>
   </header>
 
-  <div hlmButtonGroup class="py-3.5" aria-label="Attendance views">
+  <div hlmButtonGroup class="flex-wrap py-3.5" aria-label="Attendance views">
     @for (view of views(); track view) {
       <div hlmButtonGroup>
         <button
@@ -22,12 +22,19 @@
           (click)="selectedView.set(view)"
         >
           {{ view }}
+          @if (view === 'Reversals' && queue.pendingCount(); as count) {
+            <span hlmBadge class="bg-(--warning-soft) font-semibold text-(--warning)">
+              {{ count }}
+            </span>
+          }
         </button>
       </div>
     }
   </div>
 
-  @if (overview.isLoading()) {
+  @if (selectedView() === 'Reversals' && reversals.canReadAll()) {
+    <app-reversal-list [queue]="queue" [occurrences]="history()" (changed)="refresh()" />
+  } @else if (overview.isLoading()) {
     <p role="status" class="mt-6 text-sm text-muted-foreground">Loading attendance…</p>
   } @else if (overview.error()) {
     <div class="mt-6 flex flex-col flex-wrap items-center gap-3">
@@ -38,9 +45,6 @@
     @let service = activeService();
     @let historyCount = attendanceTrend().length;
 
-    @if (message()) {
-      <p role="status" class="my-3 text-sm">{{ message() }}</p>
-    }
     @if (overviewData()?.sessionsError) {
       <p role="alert">
         Could not load service controls.
@@ -84,7 +88,7 @@
                 [service]="service"
                 [action]="operation"
                 [overlay]="true"
-                (changed)="refresh($event)"
+                (changed)="refresh()"
               />
             }
           </app-active-service>
@@ -187,7 +191,7 @@
                 <app-check-in-control
                   [service]="upcoming"
                   [action]="operation"
-                  (changed)="refresh($event)"
+                  (changed)="refresh()"
                 />
               }
             }
@@ -201,7 +205,9 @@
           <hlm-card size="sm" class="mt-4 rounded-lg border ring-0">
             <div hlmCardContent class="grid items-center gap-4 md:grid-cols-[2fr_3fr]">
               <div>
-                <h2 class="font-semibold uppercase text-xs text-muted-foreground mb-5">Latest recorded service</h2>
+                <h2 class="font-semibold uppercase text-xs text-muted-foreground mb-5">
+                  Latest recorded service
+                </h2>
                 @if (latest.isLoading()) {
                   <p role="status" class="text-muted-foreground">Loading attendance…</p>
                 } @else if (latest.error() || !latest.value()) {
@@ -307,7 +313,14 @@
 
         <hlm-card class="min-w-0" role="region" aria-labelledby="attendance-trend-title">
           <header hlmCardHeader class="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="attendance-trend-title" [class]="hlmLarge + ' tracking-tighter font-semibold uppercase text-xs text-muted-foreground mb-5'" hlmCardTitle>
+            <h3
+              id="attendance-trend-title"
+              [class]="
+                hlmLarge +
+                ' tracking-tighter font-semibold uppercase text-xs text-muted-foreground mb-5'
+              "
+              hlmCardTitle
+            >
               Attendance trend
             </h3>
             @if (historyCount >= 2) {

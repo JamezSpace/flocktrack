@@ -1,7 +1,10 @@
+import { ReversalList } from '../../reversals/reversal-list';
+import { ReversalService } from '../../reversals/reversal.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmAvatarImports } from '@spartan-ng/helm/avatar';
 import { hlmH2, hlmLarge } from '@spartan-ng/helm/typography';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HLM_CHART_THEME, HlmChartImports, hlmChartTooltip } from '@spartan-ng/helm/chart';
@@ -29,8 +32,10 @@ import { AttendanceTrendPoint } from '../../models/views/attendance-overview';
   imports: [
     ActiveService,
     AttendanceHistory,
+    ReversalList,
     CheckInControl,
     HlmAvatarImports,
+    HlmBadgeImports,
     HlmButtonImports,
     HlmButtonGroupImports,
     HlmCardImports,
@@ -59,14 +64,16 @@ export class AttendanceOverview {
   readonly hlmH2 = hlmH2;
   readonly hlmLarge = hlmLarge;
 
-  protected readonly views = computed(() =>
-    this.attendanceService.canListSessions()
-      ? ['Overview', 'History', 'Services']
-      : ['Overview', 'History'],
-  );
+  protected readonly reversals = inject(ReversalService);
+  protected readonly queue = this.reversals.reviewQueue(this.reversals.canReadAll);
+  protected readonly views = computed(() => [
+    'Overview',
+    'History',
+    ...(this.attendanceService.canListSessions() ? ['Services'] : []),
+    ...(this.reversals.canReadAll() ? ['Reversals'] : []),
+  ]);
   protected readonly selectedView = signal('Overview');
   protected readonly query = signal('');
-  protected readonly message = signal('');
   protected readonly selectedId = signal('');
   protected readonly serviceDetails = serviceDetails;
   protected readonly overview = this.attendanceService.createOverviewResource();
@@ -80,7 +87,9 @@ export class AttendanceOverview {
   );
   protected readonly latest = this.attendanceService.createRegisterResource(
     () =>
-      this.overview.isLoading() || this.activeService() ? undefined : this.recorded().at(-1)?.id,
+      this.selectedView() !== 'Overview' || this.overview.isLoading() || this.activeService()
+        ? undefined
+        : this.recorded().at(-1)?.id,
     false,
   );
   protected readonly sessions = computed(() => this.overviewData()?.sessions ?? []);
@@ -95,11 +104,11 @@ export class AttendanceOverview {
     return this.activeService() ?? (next ? serviceDetails(next) : null);
   });
   protected readonly action = computed(() => this.attendanceService.control(this.session()));
-  protected refresh(message = '') {
-    this.message.set(message);
+  protected refresh() {
     this.selectedId.set('');
     this.query.set('');
     this.overview.reload();
+    if (this.reversals.canReadAll()) this.queue.requests.reload();
   }
   protected readonly visibleCheckIns = computed(
     () =>

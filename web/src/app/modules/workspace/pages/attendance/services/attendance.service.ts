@@ -11,7 +11,7 @@ import {
   type Occurrence,
   type ServiceType,
 } from '../../service-configuration/service-configuration.model';
-import type { AttendanceServiceRegister } from '../data/attendance-register';
+import type { AttendanceServiceRegister, RecordedCheckIn } from '../data/attendance-register';
 import type {
   AttendanceOverviewData,
   HistoryEntry,
@@ -161,6 +161,12 @@ export class AttendanceService {
     });
   }
 
+  createMyCheckInsResource(enabled: () => boolean) {
+    return this.api.getResource<RecordedCheckIn[]>(() =>
+      enabled() && this.has('record') ? { url: endpoint + 'my-check-ins' } : undefined,
+    );
+  }
+
   createOperatorResource(refresh: () => number = () => 0) {
     return resource({
       // Manager sessions are not scoped to explicit operator grants.
@@ -217,4 +223,4 @@ export class AttendanceService {
     });
   }
 }
-export { memberInitials, serviceDetails };
+export { memberInitials, serviceDetails, dateFormat, clock };

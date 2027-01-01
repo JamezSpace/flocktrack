@@ -37,7 +37,12 @@ describe('AttendanceOverview', () => {
         provideHttpClientTesting(),
         {
           provide: AuthService,
-          useValue: { state: () => ({ status: AuthStateEnum.READY, identity: { permissions } }) },
+          useValue: {
+            state: () => ({
+              status: AuthStateEnum.READY,
+              identity: { id: 'manager', permissions },
+            }),
+          },
         },
       ],
     });
@@ -77,6 +82,43 @@ describe('AttendanceOverview', () => {
     return { fixture, page, http, render, control, loadLatest };
   }
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('allows oversight to retry a failed queue and view an empty result', async () => {
+    const { render, page, http, fixture } = setup(['read'], ['attendance.reversals.read']);
+    const loaded = render(true);
+    const tabs = page.querySelectorAll<HTMLButtonElement>('[aria-label="Attendance views"] button');
+    tabs[tabs.length - 1].click();
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Loading requests');
+    http.expectOne(endpoint + 'reversals').flush({}, { status: 503, statusText: 'Unavailable' });
+    await loaded;
+    expect(page.querySelector('[role="alert"]')).toBeTruthy();
+    [...page.querySelectorAll('button')].find(b => b.textContent.includes('Refresh'))!.click();
+    fixture.detectChanges();
+    http.expectOne(endpoint + 'reversals').flush([]);
+    await fixture.whenStable();
+    expect(page.textContent).toContain('No reversal records yet');
+  });
+
+  it('loads pending counts on arrival and reuses the queue across tabs', async () => {
+    const { render, page, http, fixture } = setup(manager, ['attendance.reversals.review']);
+    http.expectOne(endpoint + 'reversals').flush([
+      { id: 'a', status: 'PENDING', attendeeName: 'Ada' },
+      { id: 'b', status: 'REJECTED', attendeeName: 'Ben' },
+    ]);
+    await render(true);
+    const tabs = page.querySelectorAll<HTMLButtonElement>('[aria-label="Attendance views"] button');
+    const button = tabs[tabs.length - 1];
+    expect(button.textContent).toContain('Reversals');
+    expect(button.querySelector('[data-slot="badge"]')?.textContent.trim()).toBe('1');
+    button.click();
+    fixture.detectChanges();
+    http.expectNone(endpoint + 'reversals');
+    expect(page.textContent).toContain('Ada');
+    tabs[0].click();
+    fixture.detectChanges();
+    expect(button.querySelector('[data-slot="badge"]')?.textContent.trim()).toBe('1');
+  });
 
   it('keeps the latest recorded totals and register visible when newer services are empty', async () => {
     const { page, http, loadLatest } = setup(['read']);
@@ -125,6 +167,7 @@ describe('AttendanceOverview', () => {
     const { page, render, control, fixture } = setup(['read']);
     expect(page.textContent).toContain('Loading attendance');
     await render(true);
+    expect(page.textContent).not.toContain('Reversals');
     expect(page.textContent).toContain('Midweek Service');
     expect(page.textContent).toContain('6:30 PM');
     expect(control()).toBeNull();
